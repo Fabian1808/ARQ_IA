@@ -26,3 +26,10 @@ class ReportRead(BaseModel):
     @classmethod
     def _normalize_dates(cls, value: datetime) -> datetime:
         return ensure_utc(value)
+
+
+class ReportListResponse(BaseModel):
+    items: list[ReportRead] = []
+    total: int = 0
+    limit: int = 20
+    offset: int = 0

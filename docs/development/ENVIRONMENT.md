@@ -11,6 +11,7 @@
 | Python | 3.13.17 (unica version instalada: `py -3.13`) | OK con observacion |
 | Node.js | v24.19.0 (LTS actual) | OK |
 | npm | 11.17.0 | OK |
+| Frontend | React 19.3.1, Vite 8.4.4, TypeScript 5.9.3, Vitest 5.1.2 | OK, validado el 2026-12-15 |
 | Git | 2.47.1.windows.1 | OK, repositorio inicializado en rama `main` |
 | VS Code | Instalado (`code.cmd`) | OK |
 | Ollama | Cliente/servidor 0.40.21; modelos `qwen3.5:4b` y `qwen2.5-coder:7b` instalados | OK, validado el 2026-12-15 |
@@ -78,6 +79,16 @@ Las integraciones con AutoCAD, Revit y SketchUp quedan condicionadas a contar co
 - **Calidad:** 54 pruebas aprobadas y 1 prueba de integracion real opt-in (`ARQAI_TEST_OLLAMA=1`); `ruff check .` y `mypy .` sin errores.
 - **Pendiente:** interfaz web (Dia 10); validacion de las migraciones en PostgreSQL real; medicion de calidad con preguntas de referencia.
 
-## 9. Proximo registro
+## 9. Fase 1 - Dia 10 (2026-12-15)
 
-Al iniciar el Dia 10 se registrara el frontend (Node/npm, Vite/React), las pruebas de aceptacion del prototipo CAD y la integracion visual del analisis y del asistente.
+- **Frontend:** `apps/frontend` con React 19.3.1, TypeScript 5.9.3, Vite 8.4.4 y Vitest 5.1.2. `npm install` agrego 97 paquetes; no se usa framework de UI, router ni CDN.
+- **Build:** `npm run build` genera `dist/index.html`, un CSS de ~14.8 kB y un JS de ~252 kB (~78 kB gzip). `tsc --noEmit` sin errores.
+- **Integracion:** FastAPI monta `apps/frontend/dist` en `/app/` y `/` redirige alli. Se corrigio el cliente para usar `/api/v1` relativo en build (mismo origen, cualquier puerto) y `http://127.0.0.1:8000/api/v1` en desarrollo.
+- **Pruebas:** 10 pruebas frontend aprobadas (5 de integracion de UI y 5 de formateo); backend con 56 pruebas y 1 opt-in de Ollama.
+- **Validacion real en navegador:** proyecto existente con FX-01, analisis de 20 m²/18 m, descargas JSON/CSV/XLSX visibles y respuesta de `qwen3.5:4b` en 4,3 s citando area, perimetro y datos faltantes.
+- **Accesibilidad:** formularios etiquetados, tablist con `aria-selected`, avisos `alert/status`, diseno responsive y mensajes textuales ademas del color.
+- **Pendiente:** autenticacion multiusuario, visor grafico de DXF, restauracion del hilo de chat al recargar, validacion de migraciones en PostgreSQL real y pruebas de regresion con planos reales anonimizados.
+
+## 10. Proximo registro
+
+Al iniciar la Fase 2 se registraran los planos DXF reales anonimizados, la ampliacion de la regresion geometrica, el visor de geometria y las pruebas de aceptacion con usuarios. Tambien se revisara la conveniencia de instalar PostgreSQL nativo.

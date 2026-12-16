@@ -1,0 +1,265 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { App } from "../App";
+import {
+  makeAIStatus,
+  makeAnalysis,
+  makeChatReply,
+  makeFile,
+  makeProject,
+  makeReport,
+  makeTask,
+} from "./fixtures";
+import { installFetchMock } from "./mockApi";
+
+const emptyList = { items: [], total: 0, limit: 50, offset: 0 };
+
+function projectHandlers(
+  projectId: string,
+  data: {
+    files?: unknown[];
+    tasks?: unknown[];
+    reports?: unknown[];
+  } = {},
+) {
+  return {
+    [`GET /projects/${projectId}/files`]: () => ({
+      body: { items: data.files ?? [], total: data.files?.length ?? 0 },
+    }),
+    [`GET /projects/${projectId}/tasks`]: () => ({
+      body: {
+        items: data.tasks ?? [],
+        total: data.tasks?.length ?? 0,
+        limit: 20,
+        offset: 0,
+      },
+    }),
+    [`GET /projects/${projectId}/reports`]: () => ({
+      body: {
+        items: data.reports ?? [],
+        total: data.reports?.length ?? 0,
+        limit: 20,
+        offset: 0,
+      },
+    }),
+  };
+}
+
+beforeEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("App", () => {
+  it("carga proyectos, actividad y estado de IA", async () => {
+    installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [makeProject()], total: 1, limit: 50, offset: 0 },
+      }),
+      ...projectHandlers("p1", { files: [makeFile()], tasks: [makeTask()] }),
+    });
+
+    render(<App />);
+
+    expect(await screen.findByText("IA local lista")).toBeInTheDocument();
+    expect((await screen.findAllByText("Vivienda unifamiliar")).length).toBeGreaterThan(0);
+    expect(await screen.findByText("fx01_rect_closed_m.dxf")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Archivos y analisis/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("crea un proyecto y lo selecciona", async () => {
+    const user = userEvent.setup();
+    const created = makeProject({
+      id: "p2",
+      name: "Torre nueva",
+      description: "Encargo 2026",
+      disciplines: ["ARQUITECTURA", "ELECTRICAS"],
+    });
+    let createdOnce = false;
+    const { calls } = installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: createdOnce
+          ? { items: [created], total: 1, limit: 50, offset: 0 }
+          : emptyList,
+      }),
+      "POST /projects": () => {
+        createdOnce = true;
+        return { status: 201, body: created };
+      },
+      ...projectHandlers("p2"),
+    });
+
+    render(<App />);
+    await screen.findByText("No hay proyectos todavia.");
+
+    await user.click(screen.getByRole("button", { name: "Nuevo proyecto" }));
+    await user.type(screen.getByLabelText("Nombre"), "Torre nueva");
+    await user.type(screen.getByLabelText("Descripcion"), "Encargo 2026");
+    const disciplines = screen.getByLabelText("Disciplinas (separadas por coma)");
+    await user.clear(disciplines);
+    await user.type(disciplines, "ARQUITECTURA, ELECTRICAS");
+    await user.click(screen.getByRole("button", { name: "Crear proyecto" }));
+
+    expect((await screen.findAllByText("Torre nueva")).length).toBeGreaterThan(0);
+    const post = calls.find((call) => call.method === "POST" && call.path === "/projects");
+    expect(post?.body).toEqual({
+      name: "Torre nueva",
+      description: "Encargo 2026",
+      disciplines: ["ARQUITECTURA", "ELECTRICAS"],
+    });
+  });
+
+  it("carga un DXF, lo analiza y muestra areas, advertencias y reportes", async () => {
+    const uploaded = makeFile();
+    const analysis = makeAnalysis();
+    const task = makeTask();
+    const report = makeReport();
+    const files: unknown[] = [];
+    const tasks: unknown[] = [];
+    const reports: unknown[] = [];
+
+    const { calls } = installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [makeProject()], total: 1, limit: 50, offset: 0 },
+      }),
+      "GET /projects/p1/files": () => ({
+        body: { items: files, total: files.length },
+      }),
+      "GET /projects/p1/tasks": () => ({
+        body: { items: tasks, total: tasks.length, limit: 20, offset: 0 },
+      }),
+      "GET /projects/p1/reports": () => ({
+        body: { items: reports, total: reports.length, limit: 20, offset: 0 },
+      }),
+      "POST /projects/p1/files": () => {
+        files.push(uploaded);
+        return { status: 201, body: uploaded };
+      },
+      "POST /files/f1/analyze": () => {
+        tasks.unshift(task);
+        reports.unshift(report);
+        return { status: 201, body: analysis };
+      },
+    });
+
+    render(<App />);
+    await screen.findAllByText("Vivienda unifamiliar");
+
+    const file = new File(["0\nSECTION\nEOF"], "fx01_rect_closed_m.dxf", {
+      type: "application/dxf",
+    });
+    fireEvent.change(screen.getByLabelText("Archivo DXF"), {
+      target: { files: [file] },
+    });
+
+    expect(await screen.findByText("Resultado del analisis")).toBeInTheDocument();
+    expect(screen.getAllByText("20 m²").length).toBeGreaterThan(0);
+    expect(screen.getByText(/Unidades no definidas en el dibujo/)).toBeInTheDocument();
+    expect(screen.getAllByText("MUROS").length).toBeGreaterThan(0);
+    expect(calls.some((call) => call.path === "/files/f1/analyze")).toBe(true);
+
+    const download = await screen.findByRole("link", { name: "Descargar XLSX" });
+    expect(download).toHaveAttribute(
+      "href",
+      "http://127.0.0.1:8000/api/v1/reports/r1/download?format=xlsx",
+    );
+
+    await userEvent.setup().click(screen.getByRole("tab", { name: /Reportes/ }));
+    expect(
+      await screen.findByText("Reporte de areas - fx01_rect_closed_m.dxf"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "CSV" })).toHaveAttribute(
+      "href",
+      "http://127.0.0.1:8000/api/v1/reports/r1/download?format=csv",
+    );
+  });
+
+  it("consulta al asistente con el contexto de tarea seleccionado", async () => {
+    const user = userEvent.setup();
+    const reply = makeChatReply();
+    const { calls } = installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [makeProject()], total: 1, limit: 50, offset: 0 },
+      }),
+      ...projectHandlers("p1", {
+        files: [makeFile()],
+        tasks: [makeTask()],
+        reports: [makeReport()],
+      }),
+      "POST /projects/p1/chat": () => ({ body: reply }),
+    });
+
+    render(<App />);
+    await screen.findAllByText("Vivienda unifamiliar");
+    await user.click(screen.getByRole("tab", { name: /Asistente/ }));
+
+    const contextSelect = await screen.findByLabelText("Contexto de analisis");
+    await waitFor(() =>
+      expect(screen.getByRole("option", { name: /valida/ })).toBeInTheDocument(),
+    );
+    await user.selectOptions(contextSelect, "task:t1");
+    await user.type(
+      screen.getByLabelText("Pregunta para el asistente"),
+      "¿Que area se calculo?",
+    );
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+
+    expect(await screen.findByText(reply.reply)).toBeInTheDocument();
+    expect(screen.getByText("Contexto enviado al modelo")).toBeInTheDocument();
+    expect(screen.getByText(/caracteres/)).toBeInTheDocument();
+
+    const chatCall = calls.find(
+      (call) => call.method === "POST" && call.path === "/projects/p1/chat",
+    );
+    expect(chatCall?.body).toMatchObject({
+      message: "¿Que area se calculo?",
+      task_id: "t1",
+      include_analysis_context: true,
+    });
+    expect(chatCall?.body).not.toHaveProperty("report_id");
+  });
+
+  it("muestra un error claro cuando el asistente no esta disponible", async () => {
+    const user = userEvent.setup();
+    installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [makeProject()], total: 1, limit: 50, offset: 0 },
+      }),
+      ...projectHandlers("p1", { tasks: [makeTask()] }),
+      "POST /projects/p1/chat": () => ({
+        status: 503,
+        body: {
+          error: {
+            code: "ai_unavailable",
+            message: "El asistente IA no pudo responder.",
+            details: { code: "ai_unavailable" },
+          },
+        },
+      }),
+    });
+
+    render(<App />);
+    await screen.findAllByText("Vivienda unifamiliar");
+    await user.click(screen.getByRole("tab", { name: /Asistente/ }));
+    await user.type(
+      screen.getByLabelText("Pregunta para el asistente"),
+      "¿Hay areas?",
+    );
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+
+    expect(await screen.findByText("Error del asistente")).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/El asistente IA no pudo responder/).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText(/ollama serve/)).toBeInTheDocument();
+  });
+});

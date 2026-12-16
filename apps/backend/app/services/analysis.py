@@ -263,6 +263,7 @@ def _build_analysis(
                 "color": layer.color,
                 "linetype": layer.linetype,
                 "entity_count": layer.entity_count,
+                "defined_in_table": layer.defined_in_table,
             }
             for layer in data.layers
         ],

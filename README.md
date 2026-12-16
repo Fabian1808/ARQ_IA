@@ -20,7 +20,7 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 | Fase | Estado |
 | --- | --- |
 | 0. Requisitos y entorno | Completada |
-| 1. Backend e IA | En curso: Dias 3-9 completados (API, proyectos, archivos, analisis DXF, geometria, reportes y asistente IA local); pendiente interfaz web (Dia 10) |
+| 1. Backend e IA | Completada: Dias 3-10 (API, proyectos, archivos, analisis DXF, geometria, reportes, asistente IA local e interfaz web) |
 | 2. CAD/DXF | En curso: inventario, geometria determinista y reportes completados; pendiente ampliacion de regresion |
 | 3. AutoLISP | Pendiente |
 | 4. Revit | Pendiente |
@@ -37,6 +37,7 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 - [`docs/api/API.md`](docs/api/API.md) - Endpoints y contratos HTTP.
 - [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) - Modelo de datos implementado.
 - [`docs/development/ENVIRONMENT.md`](docs/development/ENVIRONMENT.md) - Registro del entorno y versiones detectadas.
+- [`docs/development/FRONTEND.md`](docs/development/FRONTEND.md) - Interfaz web: estructura, flujo y pruebas.
 - [`docs/decisions/`](docs/decisions/) - Registro de decisiones de arquitectura (ADR).
 - [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) - Estrategia de pruebas y fixtures DXF de referencia.
 - [`CHANGELOG.md`](CHANGELOG.md) - Historial de cambios.
@@ -45,7 +46,7 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 
 ```text
 apps/backend/         Backend FastAPI (en construccion por fases)
-apps/frontend/        Frontend React + TypeScript (fase posterior)
+apps/frontend/        Interfaz web React 19 + TypeScript + Vite
 packages/             Paquetes reutilizables: dominio, contratos, geometria, documentos, reportes, IA
 agents/               Especificacion/implementacion de agentes por dominio
 integrations/         Adaptadores AutoCAD/DXF, Revit y SketchUp
@@ -88,12 +89,34 @@ ollama serve
 ollama pull qwen3.5:4b   # o ajustar OLLAMA_MODEL a un modelo ya instalado
 ```
 
+### Interfaz web
+
+En otra terminal, instalar dependencias y iniciar Vite (proxy directo al backend en `127.0.0.1:8000`):
+
+```powershell
+cd apps/frontend
+npm install
+npm run dev
+```
+
+Abrir `http://127.0.0.1:5173/`. Para servir la interfaz desde el propio backend:
+
+```powershell
+cd apps/frontend
+npm run build          # genera apps/frontend/dist
+cd ../..
+uvicorn app.main:app --app-dir apps/backend --host 127.0.0.1 --port 8000
+```
+
+El backend monta el build en `http://127.0.0.1:8000/app/` (la raiz redirige alli). El build usa el mismo origen para la API, sin CORS ni puertos fijos.
+
 - Salud: `GET http://127.0.0.1:8000/api/v1/health`
 - Estado de IA: `GET http://127.0.0.1:8000/api/v1/ai/status`
 - Documentacion interactiva: `http://127.0.0.1:8000/docs`
-- Pruebas y calidad: `pytest`, `ruff check .`, `mypy .`
+- Backend: `pytest`, `ruff check .`, `mypy .`
+- Frontend: `npm run typecheck`, `npm test`, `npm run build`
 
-El analisis DXF (`POST /api/v1/files/{id}/analyze`), el motor geometrico, los reportes CSV/Excel y el asistente IA local (`POST /api/v1/projects/{id}/chat`) ya estan disponibles. La interfaz web se implementara en el Dia 10 (ver `CHANGELOG.md`).
+El prototipo del Dia 10 ya permite crear proyectos, cargar y analizar DXF, revisar areas/perimetros/advertencias/inventario, descargar reportes JSON/CSV/XLSX y conversar con el asistente local (ver `CHANGELOG.md` y `docs/development/FRONTEND.md`).
 
 ## Convenciones
 

@@ -4,9 +4,12 @@ import logging
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.router import api_router
 from app.core.config import Settings, get_settings
@@ -17,6 +20,8 @@ from app.services.ai import build_provider
 from app.services.storage import ProjectStorage
 
 logger = logging.getLogger(__name__)
+
+FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 
 def create_app(settings: Settings | None = None, *, init_db: bool = False) -> FastAPI:
@@ -85,6 +90,17 @@ def create_app(settings: Settings | None = None, *, init_db: bool = False) -> Fa
         return response
 
     application.include_router(api_router, prefix="/api/v1")
+
+    # Interfaz web compilada (Dia 10). En desarrollo se usa Vite en el puerto 5173.
+    if FRONTEND_DIST.is_dir():
+        application.mount(
+            "/app", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend"
+        )
+
+        @application.get("/", include_in_schema=False)
+        def _frontend_redirect() -> RedirectResponse:
+            return RedirectResponse(url="/app/")
+
     return application
 
 

@@ -1,16 +1,16 @@
 # ARQ-AI - Plan de pruebas
 
-**Version:** 0.2 (Fase 1, Dias 6-8)\
+**Version:** 0.3 (Fase 1, Dias 6-10)\
 **Referencia:** `ARQ-AI_MASTER_PLAN.md` §9.4 y §21.
 
 ## 1. Estrategia
 
 | Nivel | Alcance | Herramienta |
 | --- | --- | --- |
-| Unitarias | Area, perimetro, conversion de unidades, validacion de esquemas, extensiones, permisos, reportes | pytest |
-| Integracion | API + base de datos, procesador DXF, almacenamiento, proveedor IA local | pytest + httpx |
+| Unitarias | Area, perimetro, conversion de unidades, validacion de esquemas, extensiones, permisos, reportes, formateo | pytest, Vitest |
+| Integracion | API + base de datos, procesador DXF, almacenamiento, proveedor IA local, flujos de interfaz | pytest + httpx, Testing Library |
 | Regresion | Fixtures DXF de referencia con resultados esperados revisados manualmente | pytest + archivos en `tests/fixtures/` |
-| Aceptacion | Criterios del MVP (Master Plan §21.4) | pytest/aceptacion |
+| Aceptacion | Criterios del MVP (Master Plan §21.4) | pytest, Vitest y validacion manual del flujo |
 
 Toda prueba debe declarar su resultado esperado con tolerancia numerica explicita. La tolerancia por defecto para comparaciones geometricas sera `1e-6` en unidades del dibujo, salvo indicacion contraria en la fixture.
 
@@ -38,9 +38,9 @@ Notas sobre fixtures:
 - Los dibujos en milimetros y metros son casos obligatorios del Master Plan §9.4.
 - Regeneracion: `.\.venv\Scripts\python.exe infrastructure/scripts/generate_dxf_fixtures.py`. Si una fixture cambia, deben actualizarse sus valores esperados en las pruebas y en esta tabla.
 
-## 3. Pruebas unitarias y de integracion implementadas (Fase 1, Dias 6-9)
+## 3. Pruebas unitarias y de integracion implementadas (Fase 1, Dias 6-10)
 
-Estado actual: **54 pruebas aprobadas** (`pytest`), con 12 unitarias de geometria, 14 de integracion de analisis/reportes y 11 del asistente IA; ademas de las pruebas previas de API/almacenamiento y 1 prueba de integracion real con Ollama (opt-in).
+Estado actual: **56 pruebas backend aprobadas** (`pytest`) y **10 pruebas frontend** (`Vitest`). El backend incluye 12 unitarias de geometria, 16 de integracion de analisis/reportes (incluidos los listados por proyecto) y 11 del asistente IA, ademas de las pruebas previas de API/almacenamiento y 1 prueba de integracion real con Ollama (opt-in).
 
 Cobertura funcional:
 
@@ -59,6 +59,7 @@ Cobertura funcional:
 - Exportacion CSV y Excel legibles con fuente, unidad y advertencias; descarga `json|csv|xlsx`.
 - Reporte con hash y version del archivo; opciones que desactivan exportaciones.
 - Errores 404/409/422 en tareas, reportes y formatos no soportados.
+- Listados `GET /projects/{id}/tasks` y `GET /projects/{id}/reports` con paginacion, alcance por proyecto y 404 si el proyecto no existe.
 
 ### Asistente IA (Dia 9)
 
@@ -85,7 +86,20 @@ Remove-Item Env:ARQAI_TEST_OLLAMA
 
 Requiere `ollama serve` y el modelo `OLLAMA_MODEL` descargado. Valida que la respuesta mencione el area calculada (20 m2) y que el proveedor sea `ollama`.
 
+### Interfaz web (Dia 10)
+
+Las pruebas usan `fetch` falso, por lo que son deterministas y no requieren backend ni Ollama:
+
+- Carga inicial de proyectos, actividad y estado de IA; proyecto seleccionado y pestana activa.
+- Creacion de proyecto con disciplinas y seleccion automatica.
+- Carga simulada de DXF, analisis automatico, visualizacion de 20 m²/18 m, advertencia, inventario y enlaces de descarga JSON/CSV/XLSX.
+- Chat con contexto de tarea (`task_id`), respuesta, metadatos del contexto enviado y ausencia de `report_id`.
+- Error 503 del asistente con aviso accionable sobre `ollama serve`.
+- Formato local de numeros, areas, longitudes, bytes, unidades y hashes.
+
 ## 4. Ejecucion
+
+Backend:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -93,5 +107,22 @@ pytest
 ruff check .
 mypy .
 ```
+
+Frontend:
+
+```powershell
+cd apps/frontend
+npm run typecheck
+npm test
+npm run build
+```
+
+Validacion manual de aceptacion (Dia 10):
+
+1. Crear un proyecto y cargar `tests/fixtures/dxf/fx01_rect_closed_m.dxf`.
+2. Verificar 20 m², 18 m, unidades `m`, hash y cero advertencias.
+3. Descargar JSON/CSV/XLSX y abrir el Excel.
+4. Consultar al asistente y comprobar que cita el resumen y declara sus limites.
+5. Detener Ollama y verificar el aviso y el error 503 sin respuesta inventada.
 
 Cada cambio de codigo debe volver a ejecutar la bateria completa de pruebas (Master Plan §21.3).

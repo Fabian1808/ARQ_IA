@@ -44,7 +44,7 @@ def test_analyze_rectangle_generates_reports_and_downloads(
         "invalid": 0,
         "warnings": 0,
         "entities_total": 1,
-        "layers": 2,
+        "layers": 3,
         "texts": 0,
         "blocks_definitions": 0,
         "block_inserts": 0,
@@ -63,6 +63,12 @@ def test_analyze_rectangle_generates_reports_and_downloads(
     assert result["closed"] is True
     assert result["has_bulges"] is False
     assert body["report_formats"] == ["json", "csv", "xlsx"]
+
+    layers = {layer["name"]: layer for layer in body["inventory"]["layers"]}
+    assert layers["MUROS"]["entity_count"] == 1
+    assert layers["MUROS"]["defined_in_table"] is False
+    assert layers["MUROS"]["color"] is None
+    assert layers["0"]["defined_in_table"] is True
 
     task = client.get(f"/api/v1/tasks/{body['task_id']}")
     assert task.status_code == 200
@@ -269,3 +275,53 @@ def test_report_download_rejects_unknown_format(client: TestClient, project_id: 
     response = client.get(f"/api/v1/reports/{body['report_id']}/download?format=pdf")
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_project_task_and_report_lists(client: TestClient, project_id: str) -> None:
+    first = _analyze(client, _upload_fixture(client, project_id, "fx01_rect_closed_m.dxf")["id"])
+    second = _analyze(client, _upload_fixture(client, project_id, "fx03_arc_bulge_m.dxf")["id"])
+
+    tasks = client.get(f"/api/v1/projects/{project_id}/tasks")
+    assert tasks.status_code == 200, tasks.text
+    body = tasks.json()
+    assert body["total"] == 2
+    assert body["limit"] == 20
+    assert body["offset"] == 0
+    assert {item["task_id"] for item in body["items"]} == {first["task_id"], second["task_id"]}
+    item = next(entry for entry in body["items"] if entry["task_id"] == first["task_id"])
+    assert item["action"] == "analyze_dxf"
+    assert item["status"] == "completed"
+    assert item["summary"]["valid"] == 1
+    assert item["report_id"] == first["report_id"]
+
+    reports = client.get(f"/api/v1/projects/{project_id}/reports")
+    assert reports.status_code == 200, reports.text
+    report_body = reports.json()
+    assert report_body["total"] == 2
+    assert {entry["id"] for entry in report_body["items"]} == {
+        first["report_id"],
+        second["report_id"],
+    }
+    assert report_body["items"][0]["available_formats"] == ["json", "csv", "xlsx"]
+
+    paged = client.get(f"/api/v1/projects/{project_id}/tasks?limit=1&offset=1").json()
+    assert paged["total"] == 2
+    assert len(paged["items"]) == 1
+
+
+def test_project_activity_lists_are_scoped(client: TestClient, project_id: str) -> None:
+    import uuid
+
+    _analyze(client, _upload_fixture(client, project_id, "fx01_rect_closed_m.dxf")["id"])
+    other = client.post("/api/v1/projects", json={"name": "Otro proyecto"})
+    assert other.status_code == 201
+    other_id = other.json()["id"]
+    _analyze(client, _upload_fixture(client, other_id, "fx03_arc_bulge_m.dxf")["id"])
+
+    assert client.get(f"/api/v1/projects/{project_id}/tasks").json()["total"] == 1
+    assert client.get(f"/api/v1/projects/{other_id}/tasks").json()["total"] == 1
+
+    missing = client.get(f"/api/v1/projects/{uuid.uuid4()}/tasks")
+    assert missing.status_code == 404
+    missing_reports = client.get(f"/api/v1/projects/{uuid.uuid4()}/reports")
+    assert missing_reports.status_code == 404

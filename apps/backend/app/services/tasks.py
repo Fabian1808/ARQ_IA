@@ -2,12 +2,14 @@
 
 import uuid
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
 from app.models.entities import Task, utcnow
-from app.schemas.analysis import TaskResponse
+from app.schemas.analysis import SummaryInfo, TaskListItem, TaskResponse
 from app.services.audit import record_audit_event
+from app.services.projects import get_project
 
 
 def get_task(db: Session, task_id: uuid.UUID) -> Task:
@@ -15,6 +17,49 @@ def get_task(db: Session, task_id: uuid.UUID) -> Task:
     if task is None:
         raise NotFoundError("Tarea no encontrada", details={"task_id": str(task_id)})
     return task
+
+
+def list_project_tasks(
+    db: Session, project_id: uuid.UUID, *, limit: int, offset: int
+) -> tuple[list[TaskListItem], int]:
+    """Devuelve las tareas del proyecto, de la mas reciente a la mas antigua."""
+    get_project(db, project_id)
+    total = (
+        db.scalar(select(func.count()).select_from(Task).where(Task.project_id == project_id))
+        or 0
+    )
+    statement = (
+        select(Task)
+        .where(Task.project_id == project_id)
+        .order_by(Task.created_at.desc(), Task.id)
+        .limit(limit)
+        .offset(offset)
+    )
+    items = [
+        TaskListItem(
+            task_id=task.id,
+            project_id=task.project_id,
+            file_id=task.file_id,
+            action=task.action,
+            status=task.status,
+            summary=SummaryInfo.model_validate(task.summary or {}),
+            report_id=_task_report_id(task),
+            created_at=task.created_at,
+            completed_at=task.completed_at,
+        )
+        for task in db.scalars(statement)
+    ]
+    return items, total
+
+
+def _task_report_id(task: Task) -> uuid.UUID | None:
+    value = (task.result or {}).get("report_id")
+    if not value:
+        return None
+    try:
+        return uuid.UUID(str(value))
+    except ValueError:
+        return None
 
 
 def empty_task_payload(task: Task) -> dict[str, object]:

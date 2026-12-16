@@ -1,6 +1,6 @@
 # ARQ-AI - Arquitectura tecnica (borrador inicial)
 
-**Version:** 0.2 (Fase 1, Dia 9)\
+**Version:** 0.3 (Fase 1, Dia 10)\
 **Referencia:** `ARQ-AI_MASTER_PLAN.md` Parte II, Parte III, Parte VII y Parte VIII.
 
 ## 1. Vision general
@@ -37,7 +37,11 @@ apps/backend/app/
   core/       Configuracion, seguridad, logging, auditoria
   schemas/    Contratos Pydantic de entrada/salida
   services/   Casos de uso y orquestacion
-  main.py     Punto de entrada FastAPI
+  main.py     Punto de entrada FastAPI (API + build web en /app/)
+apps/frontend/src/
+  api.ts      Cliente HTTP tipado y errores
+  components/ Vistas de proyectos, analisis, reportes y asistente
+  App.tsx     Estado y orquestacion de la interfaz
 packages/
   domain/              Entidades y reglas de negocio
   contracts/           Contratos compartidos y JSON Schema
@@ -47,7 +51,7 @@ packages/
   ai/                  Contrato ChatProvider y proveedor Ollama local
 ```
 
-La estructura de carpetas fue creada en la Fase 0; los modulos se implementaran de forma incremental (Dias 3-10 del Master Plan) sin crear archivos vacios que simulen avance.
+La estructura de carpetas se creo en la Fase 0 y los modulos de los Dias 3-10 ya estan implementados. Las fases posteriores agregaran adaptadores y agentes sin crear archivos vacios que simulen avance.
 
 ## 4. Flujo obligatorio de una tarea (§6.1)
 
@@ -75,8 +79,17 @@ Los contratos definitivos se implementaran con Pydantic y JSON Schema en la Fase
 - La conversacion se persiste en `chat_messages` por `conversation_id`; se audita `assistant.chat` / `assistant.chat_failed` sin contenido de mensajes.
 - Si Ollama no esta disponible o falta el modelo, se devuelve `503 ai_unavailable`; no se genera una respuesta de respaldo.
 
-## 7. Pendientes de definicion (fases siguientes)
+## 7. Interfaz web (Dia 10, ADR-0005)
+
+- React 19 + TypeScript + Vite 8, sin router ni biblioteca de componentes; una pagina con pestanas y CSS propio.
+- Consume solo la API `/api/v1`; en desarrollo apunta a `127.0.0.1:8000` y en build usa rutas relativas al mismo origen.
+- FastAPI monta `apps/frontend/dist` en `/app/` cuando existe; `/` redirige alli. Vite sirve en `127.0.0.1:5173` durante el desarrollo.
+- Flujos: proyectos, carga/analisis DXF, inventario y areas, reportes descargables y chat con contexto verificado.
+- La UI no lee archivos ni llama a Ollama directamente; no guarda estado de negocio en el navegador. Los endpoints de listado de tareas y reportes permiten reconstruir la actividad del proyecto.
+
+## 8. Pendientes de definicion (fases siguientes)
 
 - Cola de trabajos en proceso frente a dependencia externa (el analisis DXF actual es sincrono).
 - Contratos definitivos de cada agente y herramienta para Revit/SketchUp/MEP y RAG.
-- Interfaz web (Dia 10).
+- Autenticacion multiusuario, visor grafico de DXF y edicion controlada con aprobacion.
+- Restauracion del hilo de conversacion en la interfaz (el backend ya expone historial).

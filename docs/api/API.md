@@ -1,8 +1,9 @@
 # ARQ-AI - API HTTP
 
-**Version:** v1 (Fase 1, Dias 3-9)\
+**Version:** v1 (Fase 1, Dias 3-10)\
 **Prefijo:** `/api/v1`\
 **Base local:** `http://127.0.0.1:8000`\
+**Interfaz web:** `http://127.0.0.1:8000/app/` (build) o `http://127.0.0.1:5173/` (Vite)\
 **OpenAPI interactivo:** `/docs` (Swagger UI) y `/openapi.json`\
 **Referencia:** `ARQ-AI_MASTER_PLAN.md` §16.
 
@@ -212,6 +213,33 @@ Cada advertencia usa uno de estos codigos: `open_polyline`, `self_intersection`,
 
 Devuelve el mismo contrato `TaskResponse` con el estado actual de la tarea (404 `not_found` si no existe).
 
+### GET `/api/v1/projects/{project_id}/tasks`
+
+Lista paginada de tareas del proyecto, de la mas reciente a la mas antigua. Parametros `limit` (1-100, por defecto 20) y `offset` (>= 0). Devuelve 404 si el proyecto no existe.
+
+```json
+{
+  "items": [
+    {
+      "task_id": "uuid",
+      "project_id": "uuid",
+      "file_id": "uuid",
+      "action": "analyze_dxf",
+      "status": "completed",
+      "summary": {"detected": 1, "valid": 1, "open": 0, "invalid": 0, "warnings": 0},
+      "report_id": "uuid",
+      "created_at": "2026-12-15T00:00:00Z",
+      "completed_at": "2026-12-15T00:00:01Z"
+    }
+  ],
+  "total": 1,
+  "limit": 20,
+  "offset": 0
+}
+```
+
+El cliente usa `GET /tasks/{task_id}` para obtener el resultado completo al seleccionar una entrada.
+
 ### POST `/api/v1/tasks/{task_id}/approve`
 
 Aprueba una tarea en estado `pending_approval` (flujo reservado para acciones con escritura; el analisis actual es `read_only` y termina en `completed*`). Respuesta `TaskResponse`; 409 `conflict` si la tarea no esta pendiente; 404 si no existe.
@@ -243,6 +271,10 @@ Metadatos del reporte generado:
 ### GET `/api/v1/reports/{report_id}/download?format=json|csv|xlsx`
 
 Descarga el archivo del reporte. `format` por defecto `json`. Devuelve 404 `not_found` si el formato no fue generado o el archivo no existe, y 422 `validation_error` si el formato no es valido. Los tipos MIME son `application/json`, `text/csv; charset=utf-8` y el de hoja de calculo OOXML.
+
+### GET `/api/v1/projects/{project_id}/reports`
+
+Lista paginada de reportes del proyecto, del mas reciente al mas antiguo. Parametros `limit` (1-100, por defecto 20) y `offset` (>= 0). Cada elemento usa el contrato `ReportRead` descrito arriba; 404 si el proyecto no existe.
 
 Contenido de los reportes:
 
@@ -351,7 +383,7 @@ Estado del proveedor sin lanzar error si Ollama esta apagado:
 }
 ```
 
-## 4. Endpoints previstos (aun no implementados)
+## 4. Interfaz web y endpoints previstos
 
-- Interfaz web del Dia 10 (no es un endpoint; consumira estos contratos).
+- `GET /app/` sirve la interfaz compilada (si existe `apps/frontend/dist`); `/` redirige alli. En desarrollo se usa Vite en `http://127.0.0.1:5173/` con CORS habilitado para ese origen.
 - Endpoints de Revit/SketchUp/MEP y RAG (fases posteriores).

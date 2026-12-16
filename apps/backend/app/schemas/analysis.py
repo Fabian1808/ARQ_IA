@@ -76,9 +76,10 @@ class SummaryInfo(BaseModel):
 
 class LayerInfo(BaseModel):
     name: str
-    color: int
-    linetype: str
+    color: int | None = None
+    linetype: str | None = None
     entity_count: int
+    defined_in_table: bool = True
 
 
 class TextInfo(BaseModel):
@@ -127,6 +128,32 @@ class InventoryInfo(BaseModel):
     texts: list[TextInfo] = Field(default_factory=list)
     blocks: BlocksInfo = Field(default_factory=BlocksInfo)
     dimensions: list[DimensionInfo] = Field(default_factory=list)
+
+
+class TaskListItem(BaseModel):
+    """Resumen de tarea para listados de proyecto."""
+
+    task_id: uuid.UUID
+    project_id: uuid.UUID
+    file_id: uuid.UUID | None = None
+    action: str
+    status: str
+    summary: SummaryInfo = Field(default_factory=SummaryInfo)
+    report_id: uuid.UUID | None = None
+    created_at: datetime
+    completed_at: datetime | None = None
+
+    @field_validator("created_at", "completed_at")
+    @classmethod
+    def _normalize_dates(cls, value: datetime | None) -> datetime | None:
+        return ensure_utc(value) if value is not None else None
+
+
+class TaskListResponse(BaseModel):
+    items: list[TaskListItem] = Field(default_factory=list)
+    total: int = 0
+    limit: int = 20
+    offset: int = 0
 
 
 class TaskResponse(BaseModel):

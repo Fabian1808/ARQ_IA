@@ -1,0 +1,81 @@
+import { reportDownloadUrl } from "../api";
+import { formatDate, plural, shortHash } from "../format";
+import type { Report } from "../types";
+
+interface ReportsViewProps {
+  reports: Report[];
+  loading: boolean;
+  onRefresh: () => void;
+}
+
+export function ReportsView({ reports, loading, onRefresh }: ReportsViewProps) {
+  return (
+    <section className="card" aria-label="Reportes del proyecto">
+      <div className="panel-heading">
+        <div>
+          <h3>Reportes generados</h3>
+          <p className="muted">
+            Cada analisis genera JSON y, opcionalmente, CSV y Excel con fuente, unidades,
+            tolerancia y advertencias.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="button button--ghost button--small"
+          onClick={onRefresh}
+          disabled={loading}
+        >
+          {loading ? "Actualizando…" : "Actualizar"}
+        </button>
+      </div>
+
+      {reports.length === 0 ? (
+        <div className="empty">
+          <p className="muted">
+            Aun no hay reportes. Analice un archivo DXF para generarlos.
+          </p>
+        </div>
+      ) : (
+        <ul className="report-list">
+          {reports.map((report) => (
+            <li className="report-card" key={report.id}>
+              <div className="report-card__body">
+                <h4>{report.title}</h4>
+                <p className="muted">
+                  {formatDate(report.created_at)} · tipo {report.report_type}
+                </p>
+                <p className="report-card__source">
+                  <strong>{report.source.filename ?? "Archivo sin nombre"}</strong> ·{" "}
+                  {report.source.units_label ?? "unidades desconocidas"} · SHA-256{" "}
+                  <code title={report.source.file_hash}>
+                    {shortHash(report.source.file_hash)}
+                  </code>
+                </p>
+                <p className="report-card__summary">
+                  {report.summary.valid ?? 0}{" "}
+                  {plural(report.summary.valid ?? 0, "area valida", "areas validas")} ·{" "}
+                  {report.summary.warnings ?? 0}{" "}
+                  {plural(report.summary.warnings ?? 0, "advertencia", "advertencias")} ·{" "}
+                  {report.summary.entities_total ?? 0}{" "}
+                  {plural(report.summary.entities_total ?? 0, "entidad", "entidades")}
+                </p>
+              </div>
+              <div className="download-row">
+                {report.available_formats.map((format) => (
+                  <a
+                    className="button button--primary button--small"
+                    key={format}
+                    href={reportDownloadUrl(report.id, format)}
+                    download
+                  >
+                    {format.toUpperCase()}
+                  </a>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

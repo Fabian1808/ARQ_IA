@@ -1,0 +1,423 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { api, describeApiError, DOCS_URL } from "./api";
+import { AiStatusBadge } from "./components/AiStatusBadge";
+import { ChatPanel } from "./components/ChatPanel";
+import { FileWorkspace } from "./components/FileWorkspace";
+import { Notice, type NoticeKind } from "./components/Notice";
+import { ProjectSidebar } from "./components/ProjectSidebar";
+import { ReportsView } from "./components/ReportsView";
+import { plural } from "./format";
+import type {
+  AIStatus,
+  Analysis,
+  CreateProjectPayload,
+  Project,
+  Report,
+  StoredFile,
+  TaskListItem,
+} from "./types";
+
+type TabId = "workspace" | "reports" | "assistant";
+
+interface AppNotice {
+  kind: NoticeKind;
+  title?: string;
+  message: string;
+}
+
+export function App() {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(true);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+
+  const [files, setFiles] = useState<StoredFile[]>([]);
+  const [tasks, setTasks] = useState<TaskListItem[]>([]);
+  const [reports, setReports] = useState<Report[]>([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+
+  const [aiStatus, setAiStatus] = useState<AIStatus | null>(null);
+  const [aiStatusError, setAiStatusError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<AppNotice | null>(null);
+  const [tab, setTab] = useState<TabId>("workspace");
+
+  const selectedProject = useMemo(
+    () => projects.find((project) => project.id === selectedProjectId) ?? null,
+    [projects, selectedProjectId],
+  );
+
+  const showError = useCallback((error: unknown, title = "No se pudo completar la operacion") => {
+    setNotice({ kind: "error", title, message: describeApiError(error) });
+  }, []);
+
+  const refreshAIStatus = useCallback(async () => {
+    try {
+      const status = await api.aiStatus();
+      setAiStatus(status);
+      setAiStatusError(null);
+    } catch (error) {
+      setAiStatus(null);
+      setAiStatusError(describeApiError(error));
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      const [statusResult, projectsResult] = await Promise.allSettled([
+        api.aiStatus(),
+        api.listProjects(),
+      ]);
+      if (!active) {
+        return;
+      }
+      if (statusResult.status === "fulfilled") {
+        setAiStatus(statusResult.value);
+      } else {
+        setAiStatusError(describeApiError(statusResult.reason));
+      }
+      if (projectsResult.status === "fulfilled") {
+        setProjects(projectsResult.value.items);
+        setSelectedProjectId((current) => current ?? projectsResult.value.items[0]?.id ?? null);
+      } else {
+        showError(projectsResult.reason, "No se pudieron cargar los proyectos");
+      }
+      setProjectsLoading(false);
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [showError]);
+
+  const refreshActivity = useCallback(async (projectId: string) => {
+    setActivityLoading(true);
+    try {
+      const [filesResult, tasksResult, reportsResult] = await Promise.all([
+        api.listFiles(projectId),
+        api.listTasks(projectId),
+        api.listReports(projectId),
+      ]);
+      setFiles(filesResult.items);
+      setTasks(tasksResult.items);
+      setReports(reportsResult.items);
+    } catch (error) {
+      showError(error, "No se pudo cargar la actividad del proyecto");
+    } finally {
+      setActivityLoading(false);
+    }
+  }, [showError]);
+
+  useEffect(() => {
+    if (!selectedProjectId) {
+      setFiles([]);
+      setTasks([]);
+      setReports([]);
+      setAnalysis(null);
+      setActiveTaskId(null);
+      setSelectedFileId(null);
+      return;
+    }
+    setAnalysis(null);
+    setActiveTaskId(null);
+    setSelectedFileId(null);
+    setTab("workspace");
+    void refreshActivity(selectedProjectId);
+  }, [selectedProjectId, refreshActivity]);
+
+  const selectProject = (projectId: string) => {
+    setNotice(null);
+    setSelectedProjectId(projectId);
+  };
+
+  const createProject = async (payload: CreateProjectPayload) => {
+    const project = await api.createProject(payload);
+    setProjects((current) => [project, ...current]);
+    setSelectedProjectId(project.id);
+    setNotice({
+      kind: "success",
+      title: "Proyecto creado",
+      message: `"${project.name}" esta listo para recibir archivos DXF.`,
+    });
+  };
+
+  const runAnalysis = useCallback(
+    async (projectId: string, fileId: string) => {
+      setAnalysisLoading(true);
+      setSelectedFileId(fileId);
+      try {
+        const result = await api.analyzeFile(fileId);
+        setAnalysis(result);
+        setActiveTaskId(result.task_id);
+        setTab("workspace");
+        setNotice(
+          result.status === "failed"
+            ? {
+                kind: "error",
+                title: "El analisis fallo",
+                message:
+                  typeof result.error?.message === "string"
+                    ? result.error.message
+                    : "Revise las advertencias del analisis.",
+              }
+            : {
+                kind: "success",
+                title: "Analisis completado",
+                message: `${result.summary.valid} ${
+                  plural(result.summary.valid, "area valida", "areas validas")
+                } de ${result.summary.detected} ${
+                  plural(result.summary.detected, "polilinea", "polilineas")
+                }.`,
+              },
+        );
+        await refreshActivity(projectId);
+      } catch (error) {
+        showError(error, "No se pudo analizar el archivo");
+      } finally {
+        setAnalysisLoading(false);
+      }
+    },
+    [refreshActivity, showError],
+  );
+
+  const uploadFile = async (file: File) => {
+    if (!selectedProjectId) {
+      return;
+    }
+    setUploading(true);
+    setNotice(null);
+    try {
+      const uploaded = await api.uploadFile(selectedProjectId, file);
+      setNotice({
+        kind: "success",
+        title: "Archivo cargado",
+        message: `${uploaded.filename} se guardo con SHA-256 ${uploaded.sha256.slice(0, 12)}…`,
+      });
+      await refreshActivity(selectedProjectId);
+      await runAnalysis(selectedProjectId, uploaded.id);
+    } catch (error) {
+      showError(error, "No se pudo cargar el archivo");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const selectFile = (fileId: string) => {
+    setSelectedFileId(fileId);
+    const latestTask = tasks.find((task) => task.file_id === fileId);
+    if (latestTask) {
+      void selectTask(latestTask.task_id);
+    } else {
+      setAnalysis(null);
+      setActiveTaskId(null);
+    }
+  };
+
+  const selectTask = async (taskId: string) => {
+    setAnalysisLoading(true);
+    setActiveTaskId(taskId);
+    try {
+      const result = await api.getTask(taskId);
+      setAnalysis(result);
+      setSelectedFileId(result.file_id);
+      setTab("workspace");
+    } catch (error) {
+      showError(error, "No se pudo cargar el analisis");
+    } finally {
+      setAnalysisLoading(false);
+    }
+  };
+
+  const refreshReports = async () => {
+    if (!selectedProjectId) {
+      return;
+    }
+    await refreshActivity(selectedProjectId);
+  };
+
+  return (
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="brand">
+          <div className="brand__mark" aria-hidden="true">
+            A
+          </div>
+          <div>
+            <h1>ARQ-AI</h1>
+            <p className="brand__subtitle">
+              Prototipo CAD local: DXF, geometria determinista y asistente fundamentado
+            </p>
+          </div>
+        </div>
+        <div className="app-header__actions">
+          <AiStatusBadge status={aiStatus} error={aiStatusError} />
+          <a
+            className="button button--ghost button--small"
+            href={DOCS_URL}
+            target="_blank"
+            rel="noreferrer"
+          >
+            API / Docs
+          </a>
+        </div>
+      </header>
+
+      <div className="disclaimer">
+        Los resultados son mediciones geometricas asistidas. No sustituyen la revision de
+        arquitectos o ingenieros responsables, no certifican cumplimiento normativo y no
+        modifican los archivos originales.
+      </div>
+
+      <div className="app-body">
+        <ProjectSidebar
+          projects={projects}
+          selectedId={selectedProjectId}
+          loading={projectsLoading}
+          onSelect={selectProject}
+          onCreate={createProject}
+        />
+
+        <main className="main">
+          {notice ? (
+            <Notice
+              kind={notice.kind}
+              title={notice.title}
+              onClose={() => setNotice(null)}
+            >
+              {notice.message}
+            </Notice>
+          ) : null}
+
+          {selectedProject ? (
+            <>
+              <section className="project-header" aria-label="Proyecto seleccionado">
+                <div>
+                  <h2>{selectedProject.name}</h2>
+                  {selectedProject.description ? (
+                    <p className="muted">{selectedProject.description}</p>
+                  ) : null}
+                  <div className="tag-row">
+                    {selectedProject.disciplines.map((discipline) => (
+                      <span className="tag" key={discipline}>
+                        {discipline}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="project-header__meta muted">
+                  <span>
+                    {files.length} {plural(files.length, "archivo", "archivos")}
+                  </span>
+                  <span>
+                    {tasks.length} {plural(tasks.length, "analisis", "analisis")}
+                  </span>
+                  <span>
+                    {reports.length} {plural(reports.length, "reporte", "reportes")}
+                  </span>
+                </div>
+              </section>
+
+              <nav className="tabs" role="tablist" aria-label="Secciones del proyecto">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "workspace"}
+                  className={`tab${tab === "workspace" ? " tab--active" : ""}`}
+                  onClick={() => setTab("workspace")}
+                >
+                  Archivos y analisis
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "reports"}
+                  className={`tab${tab === "reports" ? " tab--active" : ""}`}
+                  onClick={() => setTab("reports")}
+                >
+                  Reportes <span className="tab__count">{reports.length}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "assistant"}
+                  className={`tab${tab === "assistant" ? " tab--active" : ""}`}
+                  onClick={() => setTab("assistant")}
+                >
+                  Asistente
+                </button>
+              </nav>
+
+              <div role="tabpanel">
+                {tab === "workspace" ? (
+                  <FileWorkspace
+                    files={files}
+                    selectedFileId={selectedFileId}
+                    analysis={analysis}
+                    analysisLoading={analysisLoading}
+                    uploading={uploading}
+                    tasks={tasks}
+                    activeTaskId={activeTaskId}
+                    onUpload={uploadFile}
+                    onSelectFile={selectFile}
+                    onAnalyze={(fileId) =>
+                      runAnalysis(selectedProject.id, fileId)
+                    }
+                    onSelectTask={selectTask}
+                    onOpenReports={() => setTab("reports")}
+                  />
+                ) : null}
+
+                {tab === "reports" ? (
+                  <ReportsView
+                    reports={reports}
+                    loading={activityLoading}
+                    onRefresh={() => void refreshReports()}
+                  />
+                ) : null}
+
+                {tab === "assistant" ? (
+                  <ChatPanel
+                    key={selectedProject.id}
+                    project={selectedProject}
+                    tasks={tasks}
+                    reports={reports}
+                    aiStatus={aiStatus}
+                    onRefreshAIStatus={() => void refreshAIStatus()}
+                  />
+                ) : null}
+              </div>
+            </>
+          ) : (
+            <div className="empty empty--hero">
+              <h2>Comience con un proyecto</h2>
+              <p className="muted">
+                Cree un proyecto, cargue un plano DXF y ARQ-AI calculara areas y perimetros
+                con codigo determinista. Luego podra generar reportes y consultar al
+                asistente local.
+              </p>
+              <ol className="steps">
+                <li>Crear proyecto en el panel izquierdo.</li>
+                <li>Cargar un DXF ASCII (unidades declaradas en el dibujo).</li>
+                <li>Revisar areas, advertencias e inventario.</li>
+                <li>Descargar CSV/Excel y preguntar al asistente.</li>
+              </ol>
+            </div>
+          )}
+        </main>
+      </div>
+
+      <footer className="app-footer">
+        <span>ARQ-AI · prototipo local · Fase 1 (Dia 10)</span>
+        <span>
+          Datos en este equipo · Ollama local · sin telemetria
+        </span>
+      </footer>
+    </div>
+  );
+}

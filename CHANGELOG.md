@@ -4,6 +4,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido (2026-12-15 - Fase 1, Dia 10: interfaz web e integracion)
+
+- Aplicacion `apps/frontend` con React 19, TypeScript estricto y Vite 8; sin framework de UI adicional para mantener el build local y auditable.
+- Panel de proyectos con creacion, descripcion y disciplinas; seleccion persistente durante la sesion.
+- Carga de DXF con validacion `.dxf`, analisis automatico posterior y visualizacion de resumen, areas/perimetros, advertencias, inventario (entidades, capas, textos, bloques y cotas), fuente, hash, unidades y tolerancia.
+- Historial de analisis por proyecto y descarga de reportes JSON/CSV/XLSX desde la tarjeta de resultados y la pestana de reportes.
+- Asistente integrado con selector de contexto (ultimo analisis, tarea o reporte), consentimiento explicito, historial de la conversacion, metadatos de lo enviado al modelo, estados de Ollama y mensajes de error accionables.
+- Endpoints `GET /api/v1/projects/{id}/tasks` y `GET /api/v1/projects/{id}/reports` con paginacion para recuperar la actividad tras recargar la pagina.
+- Servido de la interfaz compilada desde FastAPI en `/app/` (redireccion desde `/`); el build usa rutas relativas y el mismo origen de la API. En desarrollo Vite sirve en `127.0.0.1:5173` contra el backend en `8000`.
+- Inventario de capas completo: incluye capas referenciadas por entidades aunque no existan en la tabla `LAYER` del DXF, marcadas como `defined_in_table=false` y "capa implicita" en la interfaz; el reporte Excel agrega la columna correspondiente.
+- Pruebas frontend con Vitest, jsdom y Testing Library: 5 pruebas de integracion de la aplicacion (carga, creacion, carga/analisis de DXF, chat con contexto y error 503) y 5 de formateo. Backend: 56 pruebas aprobadas.
+- Validacion E2E en navegador real: proyecto existente, analisis FX-01 (20 m², 18 m), reportes descargables y respuesta de `qwen3.5:4b` en 4,3 s citando area, perimetro y limites.
+- Documentacion: `docs/development/FRONTEND.md`, `docs/api/API.md`, `docs/TEST_PLAN.md`, `docs/architecture/ARCHITECTURE.md`, `docs/development/ENVIRONMENT.md` y ADR-0005.
+
 ### Añadido (2026-12-15 - Fase 1, Dia 9: asistente IA local)
 
 - Paquete `packages/ai`: contrato `ChatProvider`/`ChatMessage`/`ChatResult`, error controlado `AIProviderError` y proveedor `OllamaProvider` sobre `/api/chat` (sin SDK adicional, con `think` configurable, timeout, modelo y `keep_alive`).

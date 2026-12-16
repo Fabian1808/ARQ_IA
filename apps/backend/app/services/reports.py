@@ -3,11 +3,13 @@
 import uuid
 from pathlib import Path
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError, PathSecurityError
 from app.models.entities import Report
 from app.schemas.report import ReportRead
+from app.services.projects import get_project
 from app.services.storage import ProjectStorage
 
 
@@ -16,6 +18,25 @@ def get_report(db: Session, report_id: uuid.UUID) -> Report:
     if report is None:
         raise NotFoundError("Reporte no encontrado", details={"report_id": str(report_id)})
     return report
+
+
+def list_project_reports(
+    db: Session, project_id: uuid.UUID, *, limit: int, offset: int
+) -> tuple[list[Report], int]:
+    """Devuelve los reportes del proyecto, del mas reciente al mas antiguo."""
+    get_project(db, project_id)
+    total = (
+        db.scalar(select(func.count()).select_from(Report).where(Report.project_id == project_id))
+        or 0
+    )
+    statement = (
+        select(Report)
+        .where(Report.project_id == project_id)
+        .order_by(Report.created_at.desc(), Report.id)
+        .limit(limit)
+        .offset(offset)
+    )
+    return list(db.scalars(statement)), total
 
 
 def available_formats(report: Report) -> list[str]:
