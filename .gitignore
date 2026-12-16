@@ -26,6 +26,7 @@ npm-debug.log*
 # Datos de proyectos y archivos privados (nunca versionar)
 data/*
 !data/.gitkeep
+backups/
 knowledge/incoming/*
 !knowledge/incoming/.gitkeep
 knowledge/processed/*
