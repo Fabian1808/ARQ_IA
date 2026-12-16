@@ -4,6 +4,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido (2026-12-15 - Herramientas de desarrollo, skills y auditoria)
+
+- Skills del proyecto en `.opencode/skills/`: `arqai-project` (flujo, mapa y checklist), `arqai-dxf-geometry` (unidades, geometria, fixtures y reportes) y `arqai-frontend` (UI, API y pruebas).
+- `AGENTS.md` y `CONTRIBUTING.md` con reglas no negociables, comandos, mapa de responsabilidades, flujo de cambio y errores frecuentes.
+- `docs/INDEX.md`: indice de lectura por perfil, inventario documental y reglas de mantenimiento.
+- Auditoria `docs/audit/2026-12-15-product-and-engineering-audit.md`: estado verificado, puntajes, hallazgos P0/P1/P2, brechas de facilidad de uso, hoja de ruta y metricas.
+- Scripts `setup.ps1` (entorno idempotente), `dev.ps1` (backend + Vite con limpieza), `check.ps1` (pytest, Ruff, mypy, typecheck, Vitest y build) y `demo_seed.py` (proyecto demo con FX-01 y reporte).
+- `.editorconfig` y `.gitattributes` para normalizar texto; `*.dxf -text` protege los hashes de los fixtures frente a conversiones CRLF.
+- `tests/README.md` con la regla de organizacion de pruebas y fixtures.
+- README actualizado: inicio rapido con scripts, estructura real, skills y enlaces a la auditoria.
+
 ### Añadido (2026-12-15 - Fase 1, Dia 10: interfaz web e integracion)
 
 - Aplicacion `apps/frontend` con React 19, TypeScript estricto y Vite 8; sin framework de UI adicional para mantener el build local y auditable.

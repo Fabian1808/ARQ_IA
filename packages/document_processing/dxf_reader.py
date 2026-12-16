@@ -38,9 +38,10 @@ class RawPolyline:
 @dataclass(frozen=True)
 class LayerRecord:
     name: str
-    color: int
-    linetype: str
+    color: int | None
+    linetype: str | None
     entity_count: int
+    defined_in_table: bool = True
 
 
 @dataclass(frozen=True)
@@ -348,14 +349,26 @@ def read_dxf_inventory(path: Path | str) -> DxfDocumentData:
     entity_counts = dict(sorted(Counter(entity.dxftype() for entity in entities).items()))
 
     layer_counts = Counter(_layer_of(entity) for entity in entities)
+    table_layers = {str(layer.dxf.name): layer for layer in doc.layers}
     layers: list[LayerRecord] = []
-    for layer in sorted(doc.layers, key=lambda item: str(item.dxf.name)):
-        name = str(layer.dxf.name)
+    for name in sorted(set(table_layers) | set(layer_counts)):
+        layer = table_layers.get(name)
+        if layer is None:
+            layers.append(
+                LayerRecord(
+                    name=name,
+                    color=None,
+                    linetype=None,
+                    entity_count=layer_counts.get(name, 0),
+                    defined_in_table=False,
+                )
+            )
+            continue
         try:
-            color = int(layer.color)
+            color: int | None = int(layer.color)
         except Exception:
-            color = 7
-        linetype = str(layer.dxf.get("linetype", "Continuous") or "Continuous")
+            color = None
+        linetype: str | None = str(layer.dxf.get("linetype", "")) or None
         layers.append(
             LayerRecord(
                 name=name,

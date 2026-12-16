@@ -239,10 +239,15 @@ def export_area_xlsx(path: Path, analysis: dict[str, Any]) -> None:
             layer.get("color", ""),
             layer.get("linetype", ""),
             layer.get("entity_count", 0),
+            "si" if layer.get("defined_in_table", True) else "no",
         ]
         for layer in inventory.get("layers", [])
     ]
-    _write_table(layers_sheet, ("capa", "color", "linetype", "entidades"), layer_rows)
+    _write_table(
+        layers_sheet,
+        ("capa", "color", "linetype", "entidades", "definida en tabla LAYER"),
+        layer_rows,
+    )
 
     blocks_sheet = workbook.create_sheet("Bloques")
     blocks = inventory.get("blocks", {}) or {}

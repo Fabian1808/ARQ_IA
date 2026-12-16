@@ -1,0 +1,29 @@
+# Normaliza texto para evitar diffs por CRLF/BOM en Windows.
+* text=auto
+
+*.py text eol=lf
+*.pyi text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.jsonc text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.ps1 text eol=crlf
+
+# Los fixtures DXF y los binarios no se convierten: sus hashes estan congelados.
+*.dxf -text
+*.dwg binary
+*.rvt binary
+*.skp binary
+*.xlsx binary
+*.docx binary
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary

@@ -1,0 +1,91 @@
+# Indice de documentacion
+
+Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si buscas como ejecutar el proyecto, ve directo a [`README.md`](../README.md).
+
+## 1. Por donde empezar
+
+| Perfil | Ruta recomendada |
+| --- | --- |
+| Usuario nuevo | `README.md` -> `docs/development/FRONTEND.md` -> `docs/TEST_PLAN.md` (validacion manual) |
+| Desarrollador backend | `AGENTS.md` -> `docs/architecture/ARCHITECTURE.md` -> `docs/api/API.md` -> `docs/DATA_MODEL.md` |
+| Desarrollador frontend | `AGENTS.md` -> `docs/development/FRONTEND.md` -> `.opencode/skills/arqai-frontend/SKILL.md` |
+| Trabajo en DXF/geometria | `docs/TEST_PLAN.md` -> `docs/decisions/0003-convenciones-motor-geometrico.md` -> `.opencode/skills/arqai-dxf-geometry/SKILL.md` |
+| IA y privacidad | `docs/decisions/0004-asistente-ia-local-resumenes.md` -> `docs/api/API.md` (chat) |
+| Planificacion y alcance | `ARQ-AI_MASTER_PLAN.md` -> `REQUIREMENTS.md` -> auditoria |
+| Retomar el proyecto | `docs/audit/2026-12-15-product-and-engineering-audit.md` -> `CHANGELOG.md` |
+
+## 2. Documentos
+
+### Vision y alcance
+
+| Documento | Que contiene | Estado |
+| --- | --- | --- |
+| [`ARQ-AI_MASTER_PLAN.md`](../ARQ-AI_MASTER_PLAN.md) | Plan maestro por fases, requisitos y criterios de aceptacion | Rector |
+| [`REQUIREMENTS.md`](../REQUIREMENTS.md) | Requisitos funcionales/no funcionales y casos de uso P0 | Vigente |
+| [`README.md`](../README.md) | Presentacion, estado, inicio rapido y estructura | Vigente |
+
+### Arquitectura y decisiones
+
+| Documento | Que contiene |
+| --- | --- |
+| [`docs/architecture/ARCHITECTURE.md`](architecture/ARCHITECTURE.md) | Capas, flujo de datos, modulos implementados y pendientes |
+| [`docs/decisions/0001-monolito-modular-local-first.md`](decisions/0001-monolito-modular-local-first.md) | Monolito modular, local-first y geometria determinista |
+| [`docs/decisions/0002-persistencia-sqlite-local-postgres-objetivo.md`](decisions/0002-persistencia-sqlite-local-postgres-objetivo.md) | SQLite local hoy, PostgreSQL como objetivo |
+| [`docs/decisions/0003-convenciones-motor-geometrico.md`](decisions/0003-convenciones-motor-geometrico.md) | Bulge, shoelace, tolerancias, duplicados y unidades |
+| [`docs/decisions/0004-asistente-ia-local-resumenes.md`](decisions/0004-asistente-ia-local-resumenes.md) | Chat con Ollama y contexto verificado |
+| [`docs/decisions/0005-interfaz-web-react-vite.md`](decisions/0005-interfaz-web-react-vite.md) | Stack, despliegue y pruebas de la UI |
+
+### API y datos
+
+| Documento | Que contiene |
+| --- | --- |
+| [`docs/api/API.md`](api/API.md) | Endpoints, contratos, errores y ejemplos |
+| [`docs/DATA_MODEL.md`](DATA_MODEL.md) | Tablas, relaciones, migraciones y campos de auditoria |
+| `http://127.0.0.1:8000/docs` | OpenAPI interactivo en ejecucion |
+
+### Desarrollo y calidad
+
+| Documento | Que contiene |
+| --- | --- |
+| [`docs/development/ENVIRONMENT.md`](development/ENVIRONMENT.md) | Versiones validadas, decisiones de entorno y registro por dia |
+| [`docs/development/FRONTEND.md`](development/FRONTEND.md) | Estructura de la UI, modos de ejecucion, flujos y pruebas |
+| [`docs/TEST_PLAN.md`](TEST_PLAN.md) | Estrategia, fixtures FX-01..FX-10, casos y validacion manual |
+| [`CONTRIBUTING.md`](../CONTRIBUTING.md) | Entorno, convenciones, flujo de cambio y donde agregar codigo |
+| [`AGENTS.md`](../AGENTS.md) | Reglas para agentes de IA y colaboradores |
+| [`.opencode/skills/`](../.opencode/skills/) | Skills del proyecto para asistentes: workflow, DXF/geometria, frontend |
+
+### Estado y planificacion
+
+| Documento | Que contiene |
+| --- | --- |
+| [`CHANGELOG.md`](../CHANGELOG.md) | Historial de cambios por dia/fase |
+| [`docs/audit/2026-12-15-product-and-engineering-audit.md`](audit/2026-12-15-product-and-engineering-audit.md) | Auditoria, riesgos, deuda tecnica y hoja de ruta priorizada |
+| [`docs/user/`](user/) | Reservado para guia de usuario final (pendiente) |
+
+## 3. Estructura del repositorio
+
+```text
+ARQ-AI/
+  apps/backend/        FastAPI: api, services, schemas, models, core, tests
+  apps/frontend/       React 19 + TypeScript + Vite (src, test)
+  packages/            Dominio y logica reutilizable
+  agents/              Futuros agentes por dominio (fase 2+; hoy solo .gitkeep)
+  integrations/        Futuros adaptadores CAD/BIM (fase 3+)
+  infrastructure/      Alembic, generador de fixtures, lockfile
+  tests/               Fixtures DXF y pruebas transversales
+  docs/                Documentacion del proyecto
+  data/                Datos locales de ejecucion (ignorado por Git)
+  scripts/             Automatizacion de desarrollo
+  .opencode/skills/    Instrucciones para agentes de IA
+```
+
+Carpetas con solo `.gitkeep` son andamiaje de fases futuras: no contienen codigo y no deben presentarse como funcionalidad existente.
+
+## 4. Reglas para mantener la documentacion
+
+- Cada endpoint nuevo se documenta en `docs/api/API.md` y se refleja en `CHANGELOG.md`.
+- Cada decision estructural se registra como ADR (`docs/decisions/NNNN-titulo.md`) y se enlaza en este indice.
+- Cada cambio de entorno o version se anota en `docs/development/ENVIRONMENT.md`.
+- Cada fixture o caso de prueba nuevo se agrega a `docs/TEST_PLAN.md`.
+- Los documentos no duplican contratos completos: enlazan al codigo o a `API.md`.
+- La documentacion se escribe en espanol; los nombres de archivos, en minusculas y con guiones.

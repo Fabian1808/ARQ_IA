@@ -31,6 +31,9 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 
 ## Documentacion
 
+- [`docs/INDEX.md`](docs/INDEX.md) - **Indice de documentacion por perfil y tarea**.
+- [`AGENTS.md`](AGENTS.md) - Reglas y comandos para agentes de IA y colaboradores.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) - Entorno, convenciones y flujo de cambio.
 - [`ARQ-AI_MASTER_PLAN.md`](ARQ-AI_MASTER_PLAN.md) - Plan maestro (documento rector).
 - [`REQUIREMENTS.md`](REQUIREMENTS.md) - Requisitos funcionales y casos de uso P0.
 - [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) - Diseño tecnico inicial.
@@ -40,36 +43,73 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 - [`docs/development/FRONTEND.md`](docs/development/FRONTEND.md) - Interfaz web: estructura, flujo y pruebas.
 - [`docs/decisions/`](docs/decisions/) - Registro de decisiones de arquitectura (ADR).
 - [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) - Estrategia de pruebas y fixtures DXF de referencia.
+- [`docs/audit/2026-12-15-product-and-engineering-audit.md`](docs/audit/2026-12-15-product-and-engineering-audit.md) - Auditoria, riesgos y hoja de ruta.
+- [`.opencode/skills/`](.opencode/skills/) - Skills del proyecto para asistentes de IA.
 - [`CHANGELOG.md`](CHANGELOG.md) - Historial de cambios.
 
 ## Estructura del repositorio
 
 ```text
-apps/backend/         Backend FastAPI (en construccion por fases)
+apps/backend/         Backend FastAPI: api, services, schemas, models, core y tests
 apps/frontend/        Interfaz web React 19 + TypeScript + Vite
 packages/             Paquetes reutilizables: dominio, contratos, geometria, documentos, reportes, IA
-agents/               Especificacion/implementacion de agentes por dominio
-integrations/         Adaptadores AutoCAD/DXF, Revit y SketchUp
-infrastructure/       Docker, base de datos y scripts de soporte
+scripts/              Automatizacion: setup, dev, check y demo
+agents/               Futuros agentes por dominio (fase 2+; hoy andamiaje)
+integrations/         Futuros adaptadores AutoCAD/DXF, Revit y SketchUp (fase 3+)
+infrastructure/       Docker, migraciones Alembic y generador de fixtures
 knowledge/            Biblioteca documental (incoming, processed, metadata)
 data/                 Datos de proyectos (ignorado por Git, solo .gitkeep)
-tests/                Fixtures, integracion, regresion y aceptacion
-docs/                 Arquitectura, ADR, API, guia de usuario y desarrollo
+tests/                Fixtures DXF y pruebas transversales
+docs/                 Arquitectura, ADR, API, desarrollo y auditoria
+.opencode/skills/     Instrucciones del proyecto para asistentes de IA
 ```
+
+Las carpetas `agents/`, `integrations/` y algunas subcarpetas de `tests/` solo contienen `.gitkeep`: son andamiaje de fases futuras, no funcionalidad implementada.
 
 ## Inicio rapido (entorno de desarrollo)
 
-Requisitos: Python >= 3.12, Node.js LTS, Git. PostgreSQL y Docker son opcionales por ahora (ver `docs/development/ENVIRONMENT.md`).
+Requisitos: Python >= 3.12, Node.js LTS y Git. PostgreSQL y Docker son opcionales (ver `docs/development/ENVIRONMENT.md`).
+
+### Automatico (recomendado)
 
 ```powershell
-py -3.12 -m venv .venv
+.\scripts\setup.ps1     # .venv, dependencias, .env con SQLite, migraciones y npm
+.\scripts\dev.ps1       # backend :8000 + Vite :5173
+```
+
+Abrir `http://127.0.0.1:5173/`. Para el asistente local, iniciar Ollama en otra terminal:
+
+```powershell
+ollama serve
+ollama pull qwen3.5:4b   # o ajustar OLLAMA_MODEL a un modelo ya instalado
+```
+
+Crear un proyecto de demostracion con FX-01 (opcional):
+
+```powershell
+.\.venv\Scripts\python.exe scripts\demo_seed.py
+```
+
+Verificar todo antes de entregar:
+
+```powershell
+.\scripts\check.ps1
+```
+
+### Paso a paso manual
+
+<details>
+<summary>Si prefieres ejecutar cada comando</summary>
+
+```powershell
+py -3.13 -m venv .venv      # o py -3.12, segun la version instalada
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -e ".[dev]"
-Copy-Item .env.example .env   # completar valores locales; .env no se versiona
+Copy-Item .env.example .env
 ```
 
-Sin PostgreSQL/Docker instalados, en `.env` usar la alternativa local:
+En `.env`, sin PostgreSQL/Docker, usar SQLite local:
 
 ```dotenv
 DATABASE_URL=sqlite:///./data/arqai_dev.db
@@ -82,16 +122,11 @@ alembic upgrade head
 uvicorn app.main:app --app-dir apps/backend --host 127.0.0.1 --port 8000 --reload
 ```
 
-Para el asistente IA local, iniciar Ollama y verificar el modelo configurado:
-
-```powershell
-ollama serve
-ollama pull qwen3.5:4b   # o ajustar OLLAMA_MODEL a un modelo ya instalado
-```
+</details>
 
 ### Interfaz web
 
-En otra terminal, instalar dependencias y iniciar Vite (proxy directo al backend en `127.0.0.1:8000`):
+`scripts\dev.ps1` inicia backend y Vite juntos. Si prefieres hacerlo a mano:
 
 ```powershell
 cd apps/frontend
@@ -99,7 +134,7 @@ npm install
 npm run dev
 ```
 
-Abrir `http://127.0.0.1:5173/`. Para servir la interfaz desde el propio backend:
+Abrir `http://127.0.0.1:5173/`. Para servir la interfaz compilada desde el propio backend:
 
 ```powershell
 cd apps/frontend
@@ -110,13 +145,26 @@ uvicorn app.main:app --app-dir apps/backend --host 127.0.0.1 --port 8000
 
 El backend monta el build en `http://127.0.0.1:8000/app/` (la raiz redirige alli). El build usa el mismo origen para la API, sin CORS ni puertos fijos.
 
+### Skills para agentes
+
+El repositorio incluye instrucciones reutilizables en `.opencode/skills/`:
+
+- `arqai-project`: mapa, comandos, invariantes y checklist de entrega.
+- `arqai-dxf-geometry`: reglas de unidades, geometria, fixtures y reportes.
+- `arqai-frontend`: estructura, cliente API, pruebas y accesibilidad.
+
+OpenCode las descubre automaticamente; tambien sirven como guia si trabajas con otro asistente.
+
 - Salud: `GET http://127.0.0.1:8000/api/v1/health`
 - Estado de IA: `GET http://127.0.0.1:8000/api/v1/ai/status`
 - Documentacion interactiva: `http://127.0.0.1:8000/docs`
-- Backend: `pytest`, `ruff check .`, `mypy .`
-- Frontend: `npm run typecheck`, `npm test`, `npm run build`
+- Verificacion completa: `.\scripts\check.ps1` (56 pruebas backend + 10 frontend, Ruff, mypy, typecheck y build)
+- Backend manual: `pytest`, `ruff check .`, `mypy .`
+- Frontend manual: `npm run typecheck`, `npm test`, `npm run build`
 
 El prototipo del Dia 10 ya permite crear proyectos, cargar y analizar DXF, revisar areas/perimetros/advertencias/inventario, descargar reportes JSON/CSV/XLSX y conversar con el asistente local (ver `CHANGELOG.md` y `docs/development/FRONTEND.md`).
+
+La auditoria del 2026-12-15 identifica las brechas para convertirlo en una herramienta sostenible (CI, analisis asincrono, backups, paginacion, E2E y seguridad) y prioriza el trabajo en `docs/audit/2026-12-15-product-and-engineering-audit.md`.
 
 ## Convenciones
 
