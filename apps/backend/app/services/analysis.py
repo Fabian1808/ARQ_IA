@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings
 from app.core.errors import AppError, InvalidInputError, NotFoundError
 from app.models.entities import Project, Report, StoredFile, Task, TaskRun, utcnow
 from app.schemas.analysis import AnalyzeRequest, TaskResponse
@@ -25,12 +26,14 @@ from app.services.storage import ProjectStorage
 from app.services.tasks import empty_task_payload
 from packages.document_processing import DxfDocumentData, read_dxf_inventory
 from packages.geometry import (
+    DEFAULT_MAX_SELF_INTERSECTION_EDGES,
     TOLERANCE,
     Vertex,
     analyze_contour,
     area_to_square_meters,
-    contours_overlap,
     length_to_meters,
+    linearize_polyline,
+    linearized_contours_overlap,
     unit_info,
 )
 from packages.reporting import export_area_csv, export_area_xlsx
@@ -39,6 +42,8 @@ logger = logging.getLogger(__name__)
 
 AGENT_ID = "cad_agent"
 ACTION = "analyze_dxf"
+DEFAULT_MAX_OVERLAP_CONTOURS = 300
+DEFAULT_MAX_OVERLAP_EDGES = 20000
 
 
 def _warning(
@@ -69,6 +74,9 @@ def _build_analysis(
     report_id: uuid.UUID,
     report_formats: list[str],
     created_at: datetime,
+    max_self_intersection_edges: int = DEFAULT_MAX_SELF_INTERSECTION_EDGES,
+    max_overlap_contours: int = DEFAULT_MAX_OVERLAP_CONTOURS,
+    max_overlap_edges: int = DEFAULT_MAX_OVERLAP_EDGES,
 ) -> dict[str, Any]:
     unit = unit_info(data.units_code)
     units_known = unit.to_meters is not None
@@ -77,7 +85,12 @@ def _build_analysis(
     valid_contours: list[tuple[str, tuple[Vertex, ...], str]] = []
 
     for polyline in data.polylines:
-        metrics = analyze_contour(polyline.vertices, polyline.closed, TOLERANCE)
+        metrics = analyze_contour(
+            polyline.vertices,
+            polyline.closed,
+            TOLERANCE,
+            max_self_intersection_edges=max_self_intersection_edges,
+        )
         area = metrics.area if options.calculate_area else None
         perimeter = metrics.perimeter if options.calculate_perimeter else None
 
@@ -103,6 +116,25 @@ def _build_analysis(
                 "issues": metrics.issues,
             }
         )
+
+        if "self_intersection_check_skipped" in metrics.issues:
+            warnings.append(
+                _warning(
+                    "self_intersection_check_skipped",
+                    (
+                        f"No se verifico la autointerseccion de la polilinea (handle "
+                        f"{polyline.handle}, capa {polyline.layer}): supera el limite de "
+                        f"{max_self_intersection_edges} aristas linealizadas. El resultado "
+                        "no garantiza que el contorno sea simple."
+                    ),
+                    entity_handle=polyline.handle,
+                    layer=polyline.layer,
+                    details={
+                        "vertex_count": metrics.vertex_count,
+                        "max_self_intersection_edges": max_self_intersection_edges,
+                    },
+                )
+            )
 
         if metrics.valid:
             valid_contours.append((polyline.handle, polyline.vertices, polyline.layer))
@@ -181,24 +213,58 @@ def _build_analysis(
                 )
             )
 
-    if options.detect_overlaps:
-        for first_index in range(len(valid_contours)):
-            handle_a, vertices_a, layer_a = valid_contours[first_index]
-            for second_index in range(first_index + 1, len(valid_contours)):
-                handle_b, vertices_b, layer_b = valid_contours[second_index]
-                if contours_overlap(vertices_a, vertices_b, TOLERANCE):
-                    warnings.append(
-                        _warning(
-                            "overlapping_contours",
-                            (
-                                f"Posibles contornos superpuestos: {handle_a} (capa {layer_a}) y "
-                                f"{handle_b} (capa {layer_b}). No se fusionan ni se suman areas."
-                            ),
-                            entity_handle=handle_a,
-                            layer=layer_a,
-                            details={"handles": [handle_a, handle_b], "layers": [layer_a, layer_b]},
+    if options.detect_overlaps and len(valid_contours) >= 2:
+        linearized = [
+            linearize_polyline(vertices, closed=True) for _, vertices, _ in valid_contours
+        ]
+        total_edges = sum(len(polygon) for polygon in linearized)
+        if (
+            len(valid_contours) > max_overlap_contours
+            or total_edges > max_overlap_edges
+        ):
+            warnings.append(
+                _warning(
+                    "overlap_check_skipped",
+                    (
+                        "No se verificaron contornos superpuestos: hay "
+                        f"{len(valid_contours)} contornos validos y {total_edges} aristas "
+                        f"linealizadas (limite: {max_overlap_contours} contornos / "
+                        f"{max_overlap_edges} aristas). Las areas individuales siguen siendo "
+                        "validas, pero no se comprobo su superposicion."
+                    ),
+                    details={
+                        "valid_contours": len(valid_contours),
+                        "linearized_edges": total_edges,
+                        "max_overlap_contours": max_overlap_contours,
+                        "max_overlap_edges": max_overlap_edges,
+                    },
+                )
+            )
+        else:
+            for first_index in range(len(valid_contours)):
+                handle_a, _vertices_a, layer_a = valid_contours[first_index]
+                polygon_a = linearized[first_index]
+                for second_index in range(first_index + 1, len(valid_contours)):
+                    handle_b, _vertices_b, layer_b = valid_contours[second_index]
+                    if linearized_contours_overlap(
+                        polygon_a, linearized[second_index], TOLERANCE
+                    ):
+                        warnings.append(
+                            _warning(
+                                "overlapping_contours",
+                                (
+                                    f"Posibles contornos superpuestos: {handle_a} (capa "
+                                    f"{layer_a}) y {handle_b} (capa {layer_b}). No se fusionan "
+                                    "ni se suman areas."
+                                ),
+                                entity_handle=handle_a,
+                                layer=layer_a,
+                                details={
+                                    "handles": [handle_a, handle_b],
+                                    "layers": [layer_a, layer_b],
+                                },
+                            )
                         )
-                    )
 
     if options.check_text_bounds:
         for text in data.texts:
@@ -346,25 +412,50 @@ def _write_report_files(
     options: AnalyzeRequest,
 ) -> tuple[str, str | None, str | None]:
     json_path = storage.project_path(project_id, "reports", f"{report_id}.json")
-    json_path.write_text(
-        json.dumps(analysis, ensure_ascii=False, indent=2, default=str),
-        encoding="utf-8",
-    )
-
     csv_relative: str | None = None
     xlsx_relative: str | None = None
+    written: list[Any] = []
 
-    if options.export_csv:
-        csv_path = storage.project_path(project_id, "exports", f"{report_id}.csv")
-        export_area_csv(csv_path, analysis)
-        csv_relative = f"exports/{report_id}.csv"
+    try:
+        json_path.write_text(
+            json.dumps(analysis, ensure_ascii=False, indent=2, default=str),
+            encoding="utf-8",
+        )
+        written.append(json_path)
 
-    if options.export_xlsx:
-        xlsx_path = storage.project_path(project_id, "exports", f"{report_id}.xlsx")
-        export_area_xlsx(xlsx_path, analysis)
-        xlsx_relative = f"exports/{report_id}.xlsx"
+        if options.export_csv:
+            csv_path = storage.project_path(project_id, "exports", f"{report_id}.csv")
+            export_area_csv(csv_path, analysis)
+            written.append(csv_path)
+            csv_relative = f"exports/{report_id}.csv"
+
+        if options.export_xlsx:
+            xlsx_path = storage.project_path(project_id, "exports", f"{report_id}.xlsx")
+            export_area_xlsx(xlsx_path, analysis)
+            written.append(xlsx_path)
+            xlsx_relative = f"exports/{report_id}.xlsx"
+    except Exception:
+        for path in written:
+            path.unlink(missing_ok=True)
+        raise
 
     return f"reports/{report_id}.json", csv_relative, xlsx_relative
+
+
+def _remove_report_files(
+    storage: ProjectStorage, project_id: uuid.UUID, report_id: uuid.UUID
+) -> None:
+    """Elimina archivos de reporte huerfanos tras un fallo controlado."""
+    for kind, extension in (
+        ("reports", "json"),
+        ("exports", "csv"),
+        ("exports", "xlsx"),
+    ):
+        try:
+            path = storage.project_path(project_id, kind, f"{report_id}.{extension}")
+            path.unlink(missing_ok=True)
+        except Exception:  # noqa: BLE001  (limpieza best-effort)
+            logger.debug("No se pudo limpiar %s/%s.%s", kind, report_id, extension)
 
 
 def analyze_file(
@@ -372,6 +463,7 @@ def analyze_file(
     storage: ProjectStorage,
     file_id: uuid.UUID,
     options: AnalyzeRequest,
+    settings: Settings | None = None,
 ) -> Task:
     """Ejecuta el analisis DXF y devuelve la tarea con resultados completos."""
     record = get_file(db, file_id)
@@ -432,6 +524,21 @@ def analyze_file(
             report_id=report_id,
             report_formats=report_formats,
             created_at=created_at,
+            max_self_intersection_edges=(
+                settings.analysis_max_self_intersection_edges
+                if settings is not None
+                else DEFAULT_MAX_SELF_INTERSECTION_EDGES
+            ),
+            max_overlap_contours=(
+                settings.analysis_max_overlap_contours
+                if settings is not None
+                else DEFAULT_MAX_OVERLAP_CONTOURS
+            ),
+            max_overlap_edges=(
+                settings.analysis_max_overlap_edges
+                if settings is not None
+                else DEFAULT_MAX_OVERLAP_EDGES
+            ),
         )
         completed_at = utcnow()
         analysis["completed_at"] = completed_at.isoformat()
@@ -504,6 +611,7 @@ def analyze_file(
         return task
     except Exception as exc:  # noqa: BLE001  (se registra y se devuelve error controlado)
         db.rollback()
+        _remove_report_files(storage, project.id, report_id)
         logger.exception("Fallo el analisis DXF de la tarea %s", task_id)
         completed_at = utcnow()
         failed_task = db.get(Task, task_id)

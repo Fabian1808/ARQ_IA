@@ -317,6 +317,20 @@ def test_chat_disabled_returns_503(client: TestClient, project_id: str) -> None:
     assert response.json()["error"]["details"]["hint"]
 
 
+def test_chat_accepts_ollama_provider_alias(client: TestClient, project_id: str) -> None:
+    get_state(client).ai_provider = FakeProvider()
+    settings = get_state(client).settings
+    previous = settings.ai_provider
+    settings.ai_provider = "ollama"
+    try:
+        response = _chat(client, project_id, {"message": "Hola"})
+    finally:
+        settings.ai_provider = previous
+
+    assert response.status_code == 200, response.text
+    assert response.json()["reply"]
+
+
 def test_ai_status_reports_provider_and_models(client: TestClient) -> None:
     get_state(client).ai_provider = FakeProvider()
 

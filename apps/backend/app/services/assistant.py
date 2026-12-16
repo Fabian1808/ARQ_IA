@@ -6,6 +6,7 @@ persiste la conversacion. No lee el archivo DXF ni ejecuta herramientas.
 """
 
 import logging
+import threading
 import uuid
 from datetime import timedelta
 from typing import Any, Literal
@@ -402,7 +403,8 @@ def _ensure_ai_ready(settings: Settings) -> None:
             "El asistente IA esta deshabilitado.",
             details={"hint": "Defina AI_ENABLED=true para habilitarlo."},
         )
-    if settings.ai_provider != "local" and not settings.enable_external_ai:
+    local_providers = {"local", "ollama"}
+    if settings.ai_provider not in local_providers and not settings.enable_external_ai:
         raise AIUnavailableError(
             "El proveedor externo de IA esta deshabilitado.",
             details={
@@ -410,7 +412,7 @@ def _ensure_ai_ready(settings: Settings) -> None:
                 "hint": "Use AI_PROVIDER=local o habilite ENABLE_EXTERNAL_AI con revision previa.",
             },
         )
-    if settings.ai_provider != "local":
+    if settings.ai_provider not in local_providers:
         raise AIUnavailableError(
             "El proveedor de IA solicitado no esta implementado en esta fase.",
             details={"provider": settings.ai_provider, "implemented": ["local", "ollama"]},
@@ -423,9 +425,62 @@ def chat_with_assistant(
     provider: ChatProvider,
     project_id: uuid.UUID,
     payload: ChatRequest,
+    *,
+    semaphore: threading.BoundedSemaphore | None = None,
 ) -> ChatResponse:
-    """Responde una pregunta usando solo resumenes verificados del proyecto."""
+    """Responde una pregunta usando solo resumenes verificados del proyecto.
+
+    Si se entrega ``semaphore``, limita las consultas concurrentes al modelo
+    para no saturar Ollama: cuando todas las ranuras estan ocupadas espera
+    hasta ``ai_queue_timeout_seconds`` y luego responde 503 ``ai_busy``.
+    """
     _ensure_ai_ready(settings)
+    if semaphore is None:
+        return _chat_unlocked(db, settings, provider, project_id, payload)
+
+    if not semaphore.acquire(timeout=max(0.0, settings.ai_queue_timeout_seconds)):
+        get_project(db, project_id)
+        record_audit_event(
+            db,
+            action="assistant.chat_busy",
+            entity_type="project",
+            entity_id=str(project_id),
+            project_id=project_id,
+            details={
+                "provider": provider.name,
+                "model": provider.model,
+                "max_concurrent": settings.ai_max_concurrent_requests,
+                "message_chars": len(payload.message),
+            },
+        )
+        db.commit()
+        raise AIUnavailableError(
+            "El asistente esta procesando otra consulta. Intente nuevamente en unos segundos.",
+            details={
+                "code": "ai_busy",
+                "provider": provider.name,
+                "model": provider.model,
+                "max_concurrent": settings.ai_max_concurrent_requests,
+                "queue_timeout_seconds": settings.ai_queue_timeout_seconds,
+                "hint": (
+                    "Espere a que termine la consulta en curso o aumente "
+                    "AI_MAX_CONCURRENT_REQUESTS."
+                ),
+            },
+        )
+    try:
+        return _chat_unlocked(db, settings, provider, project_id, payload)
+    finally:
+        semaphore.release()
+
+
+def _chat_unlocked(
+    db: Session,
+    settings: Settings,
+    provider: ChatProvider,
+    project_id: uuid.UUID,
+    payload: ChatRequest,
+) -> ChatResponse:
     project = get_project(db, project_id)
     conversation_id = payload.conversation_id or uuid.uuid4()
 

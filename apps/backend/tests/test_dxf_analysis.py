@@ -325,3 +325,35 @@ def test_project_activity_lists_are_scoped(client: TestClient, project_id: str) 
     assert missing.status_code == 404
     missing_reports = client.get(f"/api/v1/projects/{uuid.uuid4()}/reports")
     assert missing_reports.status_code == 404
+
+
+def test_analysis_limits_emit_explicit_warnings_instead_of_blocking(
+    client: TestClient, project_id: str
+) -> None:
+    from conftest import get_state
+
+    settings = get_state(client).settings
+    previous = (
+        settings.analysis_max_self_intersection_edges,
+        settings.analysis_max_overlap_contours,
+    )
+    settings.analysis_max_self_intersection_edges = 1
+    settings.analysis_max_overlap_contours = 1
+    try:
+        uploaded = _upload_fixture(client, project_id, "fx10_overlapping_contours_m.dxf")
+        body = _analyze(client, uploaded["id"])
+    finally:
+        settings.analysis_max_self_intersection_edges = previous[0]
+        settings.analysis_max_overlap_contours = previous[1]
+
+    codes = {warning["code"] for warning in body["warnings"]}
+    assert "self_intersection_check_skipped" in codes
+    assert "overlap_check_skipped" in codes
+    skip_warning = next(
+        warning
+        for warning in body["warnings"]
+        if warning["code"] == "overlap_check_skipped"
+    )
+    assert skip_warning["details"]["max_overlap_contours"] == 1
+    # Las areas individuales se siguen reportando aunque no se verifique superposicion.
+    assert all(result["valid"] for result in body["results"] if result["closed"])

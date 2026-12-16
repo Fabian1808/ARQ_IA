@@ -51,7 +51,7 @@ def _validate_dxf(path: Path) -> None:
         raise InvalidInputError("El archivo esta vacio")
 
     with path.open("rb") as handle:
-        head = handle.read(22)
+        head = handle.read(4096)
 
     if head.startswith(b"AutoCAD Binary DXF"):
         # ezdxf.readfile no soporta DXF binario; se rechaza con mensaje claro.
@@ -59,7 +59,7 @@ def _validate_dxf(path: Path) -> None:
             "El DXF binario no es compatible; guarde el dibujo como DXF ASCII"
         )
 
-    if b"\x00" in path.read_bytes()[:4096]:
+    if b"\x00" in head:
         raise InvalidInputError("El contenido del archivo no corresponde a un DXF de texto")
 
     import ezdxf

@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError
-from app.models.entities import Task, utcnow
+from app.models.entities import Task, TaskRun, utcnow
 from app.schemas.analysis import SummaryInfo, TaskListItem, TaskResponse
 from app.services.audit import record_audit_event
 from app.services.projects import get_project
@@ -110,6 +110,53 @@ def empty_task_payload(task: Task) -> dict[str, object]:
 def task_to_response(task: Task) -> TaskResponse:
     payload = task.result if task.result else empty_task_payload(task)
     return TaskResponse.model_validate(payload)
+
+
+def recover_interrupted_tasks(db: Session) -> int:
+    """Marca como fallidas las tareas que quedaron en curso tras un reinicio.
+
+    El analisis es sincrono: si el proceso muere a mitad de una tarea, al
+    arrancar de nuevo no debe quedar ninguna tarea ``running``/``pending``
+    eternamente. Devuelve cuantas tareas se recuperaron.
+    """
+    now = utcnow()
+    interrupted = list(
+        db.scalars(select(Task).where(Task.status.in_(("pending", "running"))))
+    )
+    for task in interrupted:
+        task.status = "failed"
+        task.error = {
+            "code": "interrupted",
+            "message": (
+                "La tarea se interrumpio porque el servidor se reinicio. "
+                "Vuelva a ejecutar el analisis."
+            ),
+        }
+        task.completed_at = now
+        task.updated_at = now
+        task.result = empty_task_payload(task)
+        runs = list(
+            db.scalars(
+                select(TaskRun).where(
+                    TaskRun.task_id == task.id, TaskRun.status == "running"
+                )
+            )
+        )
+        for run in runs:
+            run.status = "failed"
+            run.finished_at = now
+            run.details = {**(run.details or {}), "error": "interrupted"}
+        record_audit_event(
+            db,
+            action="task.interrupted",
+            entity_type="task",
+            entity_id=str(task.id),
+            project_id=task.project_id,
+            details={"action": task.action},
+        )
+    if interrupted:
+        db.commit()
+    return len(interrupted)
 
 
 def approve_task(db: Session, task_id: uuid.UUID) -> Task:

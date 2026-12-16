@@ -210,3 +210,27 @@ def test_point_in_polygon_is_strict() -> None:
     assert point_in_polygon_strict((2.0, 2.0), square) is True
     assert point_in_polygon_strict((4.0, 2.0), square) is False
     assert point_in_polygon_strict((5.0, 2.0), square) is False
+
+
+def test_self_intersection_check_is_skipped_above_edge_limit() -> None:
+    metrics = analyze_contour(RECT_5X4, True, max_self_intersection_edges=2)
+
+    assert metrics.valid is True
+    assert metrics.self_intersecting is False
+    assert metrics.area == pytest.approx(20.0)
+    assert "self_intersection_check_skipped" in metrics.issues
+    assert "self_intersection" not in metrics.issues
+
+
+def test_self_intersection_is_detected_without_limit() -> None:
+    bowtie = (
+        Vertex(0.0, 0.0),
+        Vertex(4.0, 4.0),
+        Vertex(4.0, 0.0),
+        Vertex(0.0, 4.0),
+    )
+    metrics = analyze_contour(bowtie, True)
+
+    assert metrics.valid is False
+    assert metrics.self_intersecting is True
+    assert "self_intersection" in metrics.issues

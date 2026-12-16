@@ -20,6 +20,10 @@ from dataclasses import dataclass, field
 TOLERANCE = 1e-6
 _BULGE_EPS = 1e-12
 _ARC_MAX_STEP_RADIANS = math.radians(5.0)
+# Limite de aristas linealizadas para el chequeo O(n^2) de autointerseccion.
+# Por encima de este umbral el chequeo se omite (issue
+# ``self_intersection_check_skipped``) para no bloquear el analisis.
+DEFAULT_MAX_SELF_INTERSECTION_EDGES = 2000
 
 
 @dataclass(frozen=True)
@@ -231,15 +235,24 @@ def _linearized_edges(
     return edges
 
 
-def polyline_self_intersects(
+def polyline_self_intersection_status(
     vertices: list[Vertex] | tuple[Vertex, ...],
     closed: bool,
-) -> bool:
-    """Detecta autointersecciones entre segmentos no adyacentes."""
+    *,
+    max_edges: int | None = DEFAULT_MAX_SELF_INTERSECTION_EDGES,
+) -> str:
+    """Estado de autointerseccion: ``clear``, ``intersects`` o ``skipped``.
+
+    Con muchas aristas el chequeo por pares seria demasiado costoso; en ese
+    caso se devuelve ``skipped`` para que el llamador lo reporte como
+    advertencia en lugar de bloquear el analisis.
+    """
     edges = _linearized_edges(vertices, closed)
     count = len(edges)
     if count < 3:
-        return False
+        return "clear"
+    if max_edges is not None and count > max_edges:
+        return "skipped"
     for i in range(count):
         a1, a2 = edges[i]
         for j in range(i + 1, count):
@@ -248,8 +261,20 @@ def polyline_self_intersects(
                 continue
             b1, b2 = edges[j]
             if segments_intersect(a1, a2, b1, b2):
-                return True
-    return False
+                return "intersects"
+    return "clear"
+
+
+def polyline_self_intersects(
+    vertices: list[Vertex] | tuple[Vertex, ...],
+    closed: bool,
+    *,
+    max_edges: int | None = DEFAULT_MAX_SELF_INTERSECTION_EDGES,
+) -> bool:
+    """Detecta autointersecciones entre segmentos no adyacentes."""
+    return (
+        polyline_self_intersection_status(vertices, closed, max_edges=max_edges) == "intersects"
+    )
 
 
 def _normalize_for_signature(value: float, decimals: int) -> float:
@@ -342,18 +367,34 @@ def point_in_polygon_strict(
     return _point_in_polygon_classification(point, polygon, tolerance) == "inside"
 
 
-def contours_overlap(
-    vertices_a: list[Vertex] | tuple[Vertex, ...],
-    vertices_b: list[Vertex] | tuple[Vertex, ...],
+def _polygon_edges(
+    points: list[tuple[float, float]],
+) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """Aristas no degeneradas de un poligono cerrado ya linealizado."""
+    edges: list[tuple[tuple[float, float], tuple[float, float]]] = []
+    n = len(points)
+    if n < 2:
+        return edges
+    for index in range(n):
+        a = points[index]
+        b = points[(index + 1) % n]
+        if math.hypot(b[0] - a[0], b[1] - a[1]) <= 1e-12:
+            continue
+        edges.append((a, b))
+    return edges
+
+
+def linearized_contours_overlap(
+    polygon_a: list[tuple[float, float]],
+    polygon_b: list[tuple[float, float]],
     tolerance: float = TOLERANCE,
 ) -> bool:
-    """Detecta superposicion de interior entre dos contornos cerrados.
+    """Superposicion de interior entre dos contornos ya linealizados.
 
-    No considera superposicion el solo contacto de bordes (contornos
-    adyacentes que comparten un muro). Linealiza arcos con paso <= 5 grados.
+    Permite precalcular la linealizacion una sola vez por contorno cuando se
+    comparan muchos pares. No considera superposicion el solo contacto de
+    bordes (contornos adyacentes que comparten un muro).
     """
-    polygon_a = linearize_polyline(vertices_a, closed=True)
-    polygon_b = linearize_polyline(vertices_b, closed=True)
     if len(polygon_a) < 3 or len(polygon_b) < 3:
         return False
 
@@ -364,8 +405,8 @@ def contours_overlap(
         if point_in_polygon_strict(point, polygon_a, tolerance):
             return True
 
-    edges_a = _linearized_edges(vertices_a, closed=True)
-    edges_b = _linearized_edges(vertices_b, closed=True)
+    edges_a = _polygon_edges(polygon_a)
+    edges_b = _polygon_edges(polygon_b)
 
     # Puntos interiores de aristas: necesarios cuando los vertices caen sobre
     # el borde del otro contorno pero los interiores se solapan (p. ej. dos
@@ -387,12 +428,35 @@ def contours_overlap(
     return False
 
 
+def contours_overlap(
+    vertices_a: list[Vertex] | tuple[Vertex, ...],
+    vertices_b: list[Vertex] | tuple[Vertex, ...],
+    tolerance: float = TOLERANCE,
+) -> bool:
+    """Detecta superposicion de interior entre dos contornos cerrados.
+
+    No considera superposicion el solo contacto de bordes (contornos
+    adyacentes que comparten un muro). Linealiza arcos con paso <= 5 grados.
+    """
+    polygon_a = linearize_polyline(vertices_a, closed=True)
+    polygon_b = linearize_polyline(vertices_b, closed=True)
+    return linearized_contours_overlap(polygon_a, polygon_b, tolerance)
+
+
 def analyze_contour(
     vertices: list[Vertex] | tuple[Vertex, ...],
     closed: bool,
     tolerance: float = TOLERANCE,
+    *,
+    max_self_intersection_edges: int | None = DEFAULT_MAX_SELF_INTERSECTION_EDGES,
 ) -> ContourMetrics:
-    """Calcula area/perimetro y valida una polilinea (abierta o cerrada)."""
+    """Calcula area/perimetro y valida una polilinea (abierta o cerrada).
+
+    ``max_self_intersection_edges`` limita el costo del chequeo de
+    autointerseccion; si se supera, el chequeo se omite y se agrega el issue
+    ``self_intersection_check_skipped`` (el resultado queda marcado como no
+    verificado en ese aspecto).
+    """
     n = len(vertices)
     has_bulges = any(abs(v.bulge) > _BULGE_EPS for v in vertices)
     issues: list[str] = []
@@ -444,9 +508,14 @@ def analyze_contour(
             issues.append("insufficient_vertices")
         if "open_polyline" not in issues:
             issues.insert(0, "open_polyline")
-        self_intersecting = polyline_self_intersects(vertices, closed=False)
+        check_status = polyline_self_intersection_status(
+            vertices, False, max_edges=max_self_intersection_edges
+        )
+        self_intersecting = check_status == "intersects"
         if self_intersecting:
             issues.append("self_intersection")
+        elif check_status == "skipped":
+            issues.append("self_intersection_check_skipped")
         return ContourMetrics(
             closed=False,
             valid=False,
@@ -469,9 +538,14 @@ def analyze_contour(
 
     self_intersecting = False
     if not structural_issues and n >= 3:
-        self_intersecting = polyline_self_intersects(vertices, closed=True)
+        check_status = polyline_self_intersection_status(
+            vertices, True, max_edges=max_self_intersection_edges
+        )
+        self_intersecting = check_status == "intersects"
         if self_intersecting:
             issues.append("self_intersection")
+        elif check_status == "skipped":
+            issues.append("self_intersection_check_skipped")
 
     if structural_issues or n < 3 or self_intersecting:
         return ContourMetrics(

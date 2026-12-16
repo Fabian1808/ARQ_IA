@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 
 from app.api.deps import AIProviderDep, AppSettings, DbSession
 from app.schemas.chat import ChatHistoryResponse, ChatRequest, ChatResponse
@@ -19,8 +19,12 @@ def chat_endpoint(
     db: DbSession,
     settings: AppSettings,
     provider: AIProviderDep,
+    request: Request,
 ) -> ChatResponse:
-    return chat_with_assistant(db, settings, provider, project_id, payload)
+    semaphore = getattr(request.app.state, "chat_semaphore", None)
+    return chat_with_assistant(
+        db, settings, provider, project_id, payload, semaphore=semaphore
+    )
 
 
 @router.get("/{project_id}/chat/history", response_model=ChatHistoryResponse)

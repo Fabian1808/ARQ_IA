@@ -4,7 +4,7 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from app.api.deps import DbSession, Storage
+from app.api.deps import AppSettings, DbSession, Storage
 from app.schemas.analysis import AnalyzeRequest, TaskResponse
 from app.schemas.file import FileRead
 from app.services.analysis import analyze_file, task_response
@@ -27,8 +27,9 @@ def analyze_file_endpoint(
     file_id: uuid.UUID,
     db: DbSession,
     storage: Storage,
+    settings: AppSettings,
     payload: AnalyzeRequest | None = None,
 ) -> TaskResponse:
     options = payload or AnalyzeRequest()
-    task = analyze_file(db, storage, file_id, options)
+    task = analyze_file(db, storage, file_id, options, settings)
     return task_response(task)

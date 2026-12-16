@@ -47,10 +47,28 @@ class Settings(BaseSettings):
     max_upload_mb: int = 100
     log_level: str = "INFO"
 
+    # Exposicion en red: por defecto solo se aceptan clientes loopback.
+    # Para permitir otros equipos (p. ej. uvicorn --host 0.0.0.0) defina
+    # ALLOW_REMOTE=true y, preferentemente, API_TOKEN.
+    allow_remote: bool = False
+    api_token: str | None = None
+
+    # Limites de IA y analisis para evitar bloqueos con entradas grandes.
+    ai_max_concurrent_requests: int = 1
+    ai_queue_timeout_seconds: float = 3.0
+    analysis_max_self_intersection_edges: int = 2000
+    analysis_max_overlap_contours: int = 300
+    analysis_max_overlap_edges: int = 20000
+
     @property
     def max_upload_bytes(self) -> int:
         """Limite de carga expresado en bytes."""
         return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def api_token_active(self) -> bool:
+        """Indica si la API exige token (API_TOKEN no vacio)."""
+        return bool(self.api_token and self.api_token.strip())
 
 
 @lru_cache
