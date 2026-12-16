@@ -1,0 +1,51 @@
+# Entornos y secretos
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / frontend
+node_modules/
+apps/frontend/dist/
+apps/frontend/.vite/
+npm-debug.log*
+
+# Datos de proyectos y archivos privados (nunca versionar)
+data/*
+!data/.gitkeep
+knowledge/incoming/*
+!knowledge/incoming/.gitkeep
+knowledge/processed/*
+!knowledge/processed/.gitkeep
+
+# Documentos privados / modelos reales
+*.dwg
+*.rvt
+*.skp
+*.pdf
+!docs/**/*.pdf
+
+# IDE / SO
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/

@@ -1,0 +1,54 @@
+# ARQ-AI - Registro del entorno
+
+**Fecha de registro:** 2026-12-15\
+**Equipo:** Estacion de trabajo local del proyecto
+
+## 1. Sistema operativo y herramientas base
+
+| Componente | Version detectada | Estado |
+| --- | --- | --- |
+| Sistema operativo | Windows 11 Pro (10.0.26300, 64 bits) | OK |
+| Python | 3.13.17 (unica version instalada: `py -3.13`) | OK con observacion |
+| Node.js | v24.19.0 (LTS actual) | OK |
+| npm | 11.17.0 | OK |
+| Git | 2.47.1.windows.1 | OK, repositorio inicializado en rama `main` |
+| VS Code | Instalado (`code.cmd`) | OK |
+| Ollama | Cliente 0.40.21 instalado; servicio no estaba en ejecucion durante el registro | OK con observacion |
+
+**Observacion Python:** el Master Plan recomienda Python 3.12 o version compatible validada. La maquina tiene 3.13.17. Dependencias como FastAPI, Pydantic, SQLAlchemy 2.1+, ezdxf, pandas, numpy, openpyxl y PyMuPDF soportan 3.13; se validara su instalacion en la Fase 1 y se congelaran versiones en el archivo de dependencias. Si alguna dependencia falla, se instalara Python 3.12 en un entorno dedicado.
+
+## 2. Software CAD/BIM/MEP
+
+| Software | Version detectada | Estado |
+| --- | --- | --- |
+| AutoCAD | No detectado en `C:\Program Files\Autodesk` ni en registro | Bloqueo para Nivel B/C (AutoLISP/.NET); no afecta Nivel A (DXF con ezdxf) |
+| Revit | No detectado | Pendiente para Fase 4 |
+| SketchUp | No detectado | Pendiente para Fase 5 |
+
+Las integraciones con AutoCAD, Revit y SketchUp quedan condicionadas a contar con licencias e instalacion valida. El MVP P0 (DXF + geometria + reportes + chat) no depende de ellas.
+
+## 3. Infraestructura y datos
+
+| Componente | Estado | Alternativa compatible propuesta |
+| --- | --- | --- |
+| Docker Desktop | No instalado | PostgreSQL portatil o instalador nativo de PostgreSQL en Windows; para desarrollo inicial, SQLite via SQLAlchemy manteniendo migraciones Alembic y dialecto compatible |
+| PostgreSQL / psql | No instalado | Instalacion nativa (EDB/PostgreSQL Windows) antes de la Fase 1 si se requiere fidelidad total |
+| pgvector | Pendiente (requiere PostgreSQL) | Fase 7 (RAG) |
+| Ollama en ejecucion | Servicio no activo en el registro | Iniciar `ollama serve` y descargar modelo pequeno cuantizado en la Fase 1 |
+
+## 4. Registro de decisiones operativas
+
+- **2026-12-15:** Se usara Python 3.13.17 para el entorno virtual local; se declara `requires-python >=3.12` en `pyproject.toml`.
+- **2026-12-15:** El bloqueo de Docker/PostgreSQL se documenta y se resolvera en el Dia 4 con una de las alternativas indicadas.
+- **2026-12-15:** La ausencia de AutoCAD/Revit/SketchUp no bloquea las fases 1-2 (backend, DXF, geometria, reportes).
+
+## 5. Validacion del entorno virtual (2026-12-15)
+
+- Se creo `.venv` con Python 3.13.17 y se instalo el proyecto en modo editable con dependencias y herramientas de desarrollo (`pip install -e ".[dev]"`).
+- Todas las dependencias base importan correctamente en Python 3.13: `fastapi`, `pydantic`, `sqlalchemy`, `ezdxf`, `pandas`, `numpy`, `openpyxl`, `pymupdf`, `docx`, `pytest`, `httpx`, `ruff`, `mypy`.
+- Las versiones instaladas quedaron congeladas en `infrastructure/scripts/requirements.lock.txt`.
+- Aun no existen pruebas ni codigo de aplicacion: se ejecutaran a partir de la Fase 1.
+
+## 6. Proximo registro
+
+Al iniciar la Fase 1 se registrara la version de Ollama, el modelo local elegido y la configuracion de persistencia elegida ante la ausencia de PostgreSQL/Docker.
