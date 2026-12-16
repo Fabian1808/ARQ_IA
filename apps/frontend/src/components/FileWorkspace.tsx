@@ -11,7 +11,10 @@ interface FileWorkspaceProps {
   analysisLoading: boolean;
   uploading: boolean;
   tasks: TaskListItem[];
+  tasksTotal: number;
+  loadingMoreTasks: boolean;
   activeTaskId: string | null;
+  onLoadMoreTasks: () => Promise<void>;
   onUpload: (file: File) => Promise<void>;
   onSelectFile: (fileId: string) => void;
   onAnalyze: (fileId: string) => Promise<void>;
@@ -26,7 +29,10 @@ export function FileWorkspace({
   analysisLoading,
   uploading,
   tasks,
+  tasksTotal,
+  loadingMoreTasks,
   activeTaskId,
+  onLoadMoreTasks,
   onUpload,
   onSelectFile,
   onAnalyze,
@@ -127,7 +133,14 @@ export function FileWorkspace({
 
         <section className="card" aria-label="Historial de analisis">
           <div className="panel-heading">
-            <h3>Historial de analisis</h3>
+            <h3>
+              Historial de analisis{" "}
+              {tasksTotal > tasks.length ? (
+                <span className="muted">
+                  ({tasks.length} de {tasksTotal})
+                </span>
+              ) : null}
+            </h3>
           </div>
           {tasks.length === 0 ? (
             <div className="empty empty--compact">
@@ -162,6 +175,20 @@ export function FileWorkspace({
               ))}
             </ul>
           )}
+          {tasks.length < tasksTotal ? (
+            <div className="list-more">
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => void onLoadMoreTasks()}
+                disabled={loadingMoreTasks}
+              >
+                {loadingMoreTasks
+                  ? "Cargando…"
+                  : `Cargar mas (${tasks.length} de ${tasksTotal})`}
+              </button>
+            </div>
+          ) : null}
         </section>
       </div>
 

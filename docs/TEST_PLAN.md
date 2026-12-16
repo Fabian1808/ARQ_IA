@@ -40,7 +40,7 @@ Notas sobre fixtures:
 
 ## 3. Pruebas unitarias y de integracion implementadas (Fase 1, Dias 6-10 + refuerzo 2026-12-16)
 
-Estado actual: **71 pruebas backend aprobadas** (`pytest`, mas 1 de integracion real con Ollama omitida por defecto) y **14 pruebas frontend** (`Vitest`). El backend incluye pruebas de geometria, integracion de analisis/reportes, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis y alias de proveedor. El frontend suma pruebas de historial de chat, navegacion de pestanas y `ErrorBoundary`.
+Estado actual: **79 pruebas backend aprobadas** (`pytest`, mas 1 de integracion real con Ollama omitida por defecto) y **15 pruebas frontend** (`Vitest`). El backend incluye pruebas de geometria, integracion de analisis/reportes, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor y respaldo/restauracion. El frontend suma pruebas de historial de chat, navegacion de pestanas, paginacion incremental y `ErrorBoundary`.
 
 Cobertura funcional:
 
@@ -65,6 +65,7 @@ Cobertura funcional:
 - Observabilidad: `X-Request-ID` propagado/eco en cabecera y en el sobre de error; `GET /health/ready` devuelve 200 con DB y storage operativos y 503 cuando la base de datos no se puede abrir; `/health/live` responde siempre.
 - Recuperacion: `recover_interrupted_tasks` marca tareas `pending`/`running` como `failed` con error `interrupted`, cierra `task_runs` y audita `task.interrupted`.
 - Asistente: el alias `AI_PROVIDER=ollama` es aceptado y el semaforo devuelve 503 `ai_busy` (con auditoria `assistant.chat_busy`) cuando todas las ranuras estan ocupadas.
+- Respaldo y restauracion (`apps/backend/tests/test_backup_restore.py`): ida y vuelta con SQLite en WAL y archivos de proyecto, manifiesto con SHA-256, omision de sidecars, negativa sin `--force`, respaldo previo en `pre-restore/`, deteccion de checksum manipulado, rutas con `..` y archivos no declarados, advertencia para PostgreSQL, rechazo de salida dentro de `data/` y flujo CLI.
 
 ### Asistente IA (Dia 9)
 
@@ -100,7 +101,8 @@ Las pruebas usan `fetch` falso, por lo que son deterministas y no requieren back
 - Carga simulada de DXF, analisis automatico, visualizacion de 20 m²/18 m, advertencia, inventario y enlaces de descarga JSON/CSV/XLSX.
 - Chat con contexto de tarea (`task_id`), respuesta, metadatos del contexto enviado y ausencia de `report_id`.
 - Error 503 del asistente con aviso accionable sobre `ollama serve`.
-- Restauracion del historial desde el backend, boton "Nueva conversacion" y navegacion de pestanas con flechas/Home/End.
+- Restauracion del historial del asistente desde el backend, boton "Nueva conversacion" y navegacion de pestanas con flechas/Home/End.
+- Paginacion incremental: "Cargar mas (2 de 3)" en analisis y "Cargar mas reportes (1 de 2)" solicitan `offset` y agregan las entradas nuevas.
 - `ErrorBoundary`: render de respaldo, detalle tecnico y copia de diagnostico al portapapeles.
 - Formato local de numeros, areas, longitudes, bytes, unidades y hashes.
 

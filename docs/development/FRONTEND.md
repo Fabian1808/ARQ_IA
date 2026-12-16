@@ -2,7 +2,7 @@
 
 **Version:** 0.2 · **Fecha:** 2026-12-16\
 **Stack:** React 19 + TypeScript 5.9 + Vite 8\
-**Pruebas:** Vitest 5 + jsdom + Testing Library (14 pruebas)
+**Pruebas:** Vitest 5 + jsdom + Testing Library (15 pruebas)
 
 ## 1. Proposito
 
@@ -48,7 +48,7 @@ cd apps/frontend
 npm install
 npm run dev        # http://127.0.0.1:5173/
 npm run typecheck  # tsc --noEmit
-npm test           # Vitest, 14 pruebas
+npm test           # Vitest, 15 pruebas
 npm run build      # typecheck + build en dist/
 npm run preview    # vista previa del build
 ```
@@ -108,10 +108,15 @@ Cobertura funcional:
 - Error 503 del asistente con mensaje que indica `ollama serve`.
 - Restauracion del historial del asistente desde el backend y reinicio con "Nueva conversacion".
 - Navegacion de pestanas con teclado (flechas/Home/End) y atributos ARIA.
+- Paginacion incremental: historial y reportes muestran "Cargar mas (X de Y)" y solicitan `offset` siguiente sin duplicar entradas.
 - `ErrorBoundary`: mensaje de respaldo y copia de diagnostico al portapapeles.
 - Formato de numeros, areas, longitudes, bytes, unidades y hashes.
 
 La validacion manual con backend real y Ollama se registro en `docs/development/ENVIRONMENT.md`.
+
+## 7.1 Actividad paginada
+
+La API de proyectos devuelve tareas y reportes con `limit`/`offset`. La interfaz carga las primeras 20 entradas de cada listado al seleccionar un proyecto; si `total` es mayor que lo mostrado, aparece un boton "Cargar mas" que pide la pagina siguiente (`offset = elementos cargados`), agrega solo entradas nuevas y actualiza el contador. El encabezado del proyecto y la pestana de reportes usan el total real devuelto por el backend, no el numero de filas visibles. "Actualizar" en reportes y un analisis nuevo recargan la primera pagina.
 
 ## 8. Accesibilidad y usabilidad
 

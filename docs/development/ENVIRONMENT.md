@@ -94,9 +94,10 @@ Las integraciones con AutoCAD, Revit y SketchUp quedan condicionadas a contar co
 - **Entorno de verificacion:** `.venv` con Python 3.13.14, Node.js v26.15.0 portatil y npm 11.21.3; PostgreSQL y Ollama no se usaron en esta pasada (la prueba real de Ollama sigue siendo opt-in).
 - **Nuevas variables en `.env.example`:** `ALLOW_REMOTE=false`, `API_TOKEN=`, `AI_MAX_CONCURRENT_REQUESTS=1`, `AI_QUEUE_TIMEOUT_SECONDS=3`, `ANALYSIS_MAX_SELF_INTERSECTION_EDGES=2000`, `ANALYSIS_MAX_OVERLAP_CONTOURS=300` y `ANALYSIS_MAX_OVERLAP_EDGES=20000`.
 - **Backend:** bloqueo de clientes no loopback (403 `remote_not_allowed`), token opcional (401 `unauthorized`), `X-Request-ID` y `request_id` en errores, `GET /health/live` y `GET /health/ready` con comprobacion de base de datos y almacenamiento, recuperacion de tareas interrumpidas al iniciar, semaforo de chat con `ai_busy`, limites de geometria con advertencias explicitas, alias `AI_PROVIDER=ollama`, validacion DXF por cabecera acotada y limpieza de reportes parciales.
-- **Frontend:** restauracion del historial de chat por proyecto, boton "Nueva conversacion", pestanas ARIA con navegacion por teclado y `ErrorBoundary` con copia de diagnostico.
-- **Calidad:** 71 pruebas backend aprobadas y 1 opt-in de Ollama omitida; 14 pruebas frontend aprobadas; `ruff`, `mypy`, `tsc`, Vitest y build de Vite en verde. Workflow `.github/workflows/ci.yml` creado para ejecutar la misma verificacion en GitHub Actions.
-- **Pendiente:** analisis DXF asincrono con polling, scripts de backup/restore, paginacion incremental de actividad, E2E automatizado, PostgreSQL en CI y visor geometrico.
+- **Frontend:** restauracion del historial de chat por proyecto, boton "Nueva conversacion", pestanas ARIA con navegacion por teclado, `ErrorBoundary` con copia de diagnostico e historial/reportes paginados de 20 en 20 con "Cargar mas".
+- **Respaldo y restauracion:** `scripts\backup.ps1`, `scripts\restore.ps1` y `scripts\backup_restore.py` (ZIP con `manifest.json`, SHA-256 por archivo, copia SQLite en linea y `integrity_check`; restauracion validada con respaldo previo obligatorio/conveniente en `backups\pre-restore\`); guia en `docs\development\BACKUP.md`.
+- **Calidad:** 79 pruebas backend aprobadas y 1 opt-in de Ollama omitida; 15 pruebas frontend aprobadas; `ruff`, `mypy`, `tsc`, Vitest y build de Vite en verde. Workflow `.github/workflows/ci.yml` creado para ejecutar la misma verificacion en GitHub Actions.
+- **Pendiente:** analisis DXF asincrono con polling, respaldos automaticos programados, E2E automatizado, PostgreSQL en CI, retencion de datos y visor geometrico.
 
 ## 11. Proximo registro
 

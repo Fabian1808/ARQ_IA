@@ -56,6 +56,10 @@ Flujo de una peticion: router -> servicio -> paquete de dominio -> base de datos
 # Verificar TODO antes de entregar
 .\scripts\check.ps1
 
+# Respaldo verificable de data/ (la restauracion exige detener el backend)
+.\scripts\backup.ps1
+.\scripts\restore.ps1 backups\arqai-backup-AAAAMMDD-HHMMSS.zip -Force
+
 # Sembrar un proyecto de demostracion con FX-01
 .\.venv\Scripts\python.exe scripts\demo_seed.py
 ```

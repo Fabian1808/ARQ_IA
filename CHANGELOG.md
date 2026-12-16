@@ -14,9 +14,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - **Asistente IA mas robusto:** semaforo configurable (`AI_MAX_CONCURRENT_REQUESTS`) con espera acotada (`AI_QUEUE_TIMEOUT_SECONDS`) y respuesta 503 `ai_busy`; se acepta `AI_PROVIDER=ollama` como alias de `local`.
 - **Validacion DXF por streaming:** la comprobacion inicial de contenido lee solo una cabecera acotada en lugar de cargar el archivo completo en memoria.
 - **Interfaz web:** el chat restaura el historial por proyecto desde el backend y ofrece "Nueva conversacion"; pestanas accesibles con `aria-controls`, foco y flechas/Home/End; `ErrorBoundary` con recarga y copia de diagnostico para evitar pantallas en blanco.
+- **Actividad paginada en la interfaz:** historial de analisis y reportes cargan la primera pagina (20) y ofrecen "Cargar mas" con el conteo parcial (`X de Y`), usando `limit`/`offset` ya expuestos por la API.
+- **Respaldo y restauracion verificables:** `scripts/backup.ps1`, `scripts/restore.ps1` y `scripts/backup_restore.py` crean un ZIP con `manifest.json` (SHA-256 por archivo, bases SQLite con `integrity_check`), restauran solo tras validar rutas/checksums/integridad, exigen `--force` sobre `data/` no vacio y guardan un respaldo previo en `backups/pre-restore/`. PostgreSQL se advierte y queda fuera (usar `pg_dump`); `backups/` se ignora en Git. Guia en `docs/development/BACKUP.md`.
 - **Integracion continua:** workflow `.github/workflows/ci.yml` con pytest, Ruff y mypy en Python 3.13 y typecheck, Vitest y build en Node 22.
-- **Pruebas:** 71 pruebas backend aprobadas (+1 opt-in de Ollama omitida) y 14 frontend aprobadas; se agregaron pruebas de acceso remoto/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor y `ErrorBoundary`/historial de chat/navegacion de pestanas.
-- **Documentacion:** ADR-0006, informe de avance `docs/audit/2026-12-16-robustness-pass.md`, actualizacion de `API.md`, `ARCHITECTURE.md`, `FRONTEND.md`, `ENVIRONMENT.md`, `TEST_PLAN.md`, `INDEX.md`, `AGENTS.md` y `README.md`.
+- **Pruebas:** 79 pruebas backend aprobadas (+1 opt-in de Ollama omitida) y 15 frontend aprobadas; se agregaron pruebas de acceso remoto/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor, respaldo/restauracion y `ErrorBoundary`/historial de chat/navegacion de pestanas/paginacion.
+- **Documentacion:** ADR-0006, informe de avance `docs/audit/2026-12-16-robustness-pass.md`, guia de respaldo `docs/development/BACKUP.md`, actualizacion de `API.md`, `ARCHITECTURE.md`, `FRONTEND.md`, `ENVIRONMENT.md`, `TEST_PLAN.md`, `INDEX.md`, `AGENTS.md` y `README.md`.
 
 ### Añadido (2026-12-15 - Herramientas de desarrollo, skills y auditoria)
 

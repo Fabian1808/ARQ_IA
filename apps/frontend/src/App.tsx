@@ -34,8 +34,11 @@ export function App() {
 
   const [files, setFiles] = useState<StoredFile[]>([]);
   const [tasks, setTasks] = useState<TaskListItem[]>([]);
+  const [tasksTotal, setTasksTotal] = useState(0);
   const [reports, setReports] = useState<Report[]>([]);
+  const [reportsTotal, setReportsTotal] = useState(0);
   const [activityLoading, setActivityLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState<"tasks" | "reports" | null>(null);
 
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
@@ -107,7 +110,9 @@ export function App() {
       ]);
       setFiles(filesResult.items);
       setTasks(tasksResult.items);
+      setTasksTotal(tasksResult.total);
       setReports(reportsResult.items);
+      setReportsTotal(reportsResult.total);
     } catch (error) {
       showError(error, "No se pudo cargar la actividad del proyecto");
     } finally {
@@ -115,16 +120,58 @@ export function App() {
     }
   }, [showError]);
 
+  const loadMoreTasks = useCallback(async () => {
+    if (!selectedProjectId || loadingMore) {
+      return;
+    }
+    setLoadingMore("tasks");
+    try {
+      const page = await api.listTasks(selectedProjectId, 20, tasks.length);
+      setTasks((current) => {
+        const known = new Set(current.map((task) => task.task_id));
+        return [...current, ...page.items.filter((task) => !known.has(task.task_id))];
+      });
+      setTasksTotal(page.total);
+    } catch (error) {
+      showError(error, "No se pudo cargar mas historial de analisis");
+    } finally {
+      setLoadingMore(null);
+    }
+  }, [selectedProjectId, loadingMore, tasks.length, showError]);
+
+  const loadMoreReports = useCallback(async () => {
+    if (!selectedProjectId || loadingMore) {
+      return;
+    }
+    setLoadingMore("reports");
+    try {
+      const page = await api.listReports(selectedProjectId, 20, reports.length);
+      setReports((current) => {
+        const known = new Set(current.map((report) => report.id));
+        return [...current, ...page.items.filter((report) => !known.has(report.id))];
+      });
+      setReportsTotal(page.total);
+    } catch (error) {
+      showError(error, "No se pudieron cargar mas reportes");
+    } finally {
+      setLoadingMore(null);
+    }
+  }, [selectedProjectId, loadingMore, reports.length, showError]);
+
   useEffect(() => {
     if (!selectedProjectId) {
       setFiles([]);
       setTasks([]);
+      setTasksTotal(0);
       setReports([]);
+      setReportsTotal(0);
+      setLoadingMore(null);
       setAnalysis(null);
       setActiveTaskId(null);
       setSelectedFileId(null);
       return;
     }
+    setLoadingMore(null);
     setAnalysis(null);
     setActiveTaskId(null);
     setSelectedFileId(null);
@@ -337,10 +384,10 @@ export function App() {
                     {files.length} {plural(files.length, "archivo", "archivos")}
                   </span>
                   <span>
-                    {tasks.length} {plural(tasks.length, "analisis", "analisis")}
+                    {tasksTotal} {plural(tasksTotal, "analisis", "analisis")}
                   </span>
                   <span>
-                    {reports.length} {plural(reports.length, "reporte", "reportes")}
+                    {reportsTotal} {plural(reportsTotal, "reporte", "reportes")}
                   </span>
                 </div>
               </section>
@@ -370,7 +417,7 @@ export function App() {
                   onClick={() => setTab("reports")}
                   onKeyDown={handleTabKeyDown}
                 >
-                  Reportes <span className="tab__count">{reports.length}</span>
+                  Reportes <span className="tab__count">{reportsTotal}</span>
                 </button>
                 <button
                   type="button"
@@ -396,7 +443,10 @@ export function App() {
                     analysisLoading={analysisLoading}
                     uploading={uploading}
                     tasks={tasks}
+                    tasksTotal={tasksTotal}
+                    loadingMoreTasks={loadingMore === "tasks"}
                     activeTaskId={activeTaskId}
+                    onLoadMoreTasks={loadMoreTasks}
                     onUpload={uploadFile}
                     onSelectFile={selectFile}
                     onAnalyze={(fileId) =>
@@ -410,7 +460,10 @@ export function App() {
                 {tab === "reports" ? (
                   <ReportsView
                     reports={reports}
+                    reportsTotal={reportsTotal}
                     loading={activityLoading}
+                    loadingMore={loadingMore === "reports"}
+                    onLoadMore={loadMoreReports}
                     onRefresh={() => void refreshReports()}
                   />
                 ) : null}

@@ -152,12 +152,16 @@ export const api = {
     return request(`/tasks/${encodeURIComponent(taskId)}`);
   },
 
-  listTasks(projectId: string, limit = 20): Promise<Paginated<TaskListItem>> {
-    return request(`/projects/${encodeURIComponent(projectId)}/tasks?limit=${limit}&offset=0`);
+  listTasks(projectId: string, limit = 20, offset = 0): Promise<Paginated<TaskListItem>> {
+    return request(
+      `/projects/${encodeURIComponent(projectId)}/tasks?limit=${limit}&offset=${offset}`,
+    );
   },
 
-  listReports(projectId: string, limit = 20): Promise<Paginated<Report>> {
-    return request(`/projects/${encodeURIComponent(projectId)}/reports?limit=${limit}&offset=0`);
+  listReports(projectId: string, limit = 20, offset = 0): Promise<Paginated<Report>> {
+    return request(
+      `/projects/${encodeURIComponent(projectId)}/reports?limit=${limit}&offset=${offset}`,
+    );
   },
 
   chat(projectId: string, payload: ChatPayload): Promise<ChatReply> {

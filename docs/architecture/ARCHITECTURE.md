@@ -96,11 +96,12 @@ Los contratos definitivos se implementaran con Pydantic y JSON Schema en la Fase
 - **Limites de geometria:** `packages/geometry` acepta `max_self_intersection_edges`; el servicio de analisis aplica `ANALYSIS_MAX_SELF_INTERSECTION_EDGES`, `ANALYSIS_MAX_OVERLAP_CONTOURS` y `ANALYSIS_MAX_OVERLAP_EDGES`. Al superar un limite no se bloquea el analisis: se conserva el resultado parcial y se emite una advertencia con el detalle.
 - **Asistente:** semaforo en `app.state.chat_semaphore` para limitar llamadas concurrentes al modelo (`AI_MAX_CONCURRENT_REQUESTS`, `AI_QUEUE_TIMEOUT_SECONDS`).
 - **Tareas:** `recover_interrupted_tasks` se ejecuta en el arranque y marca como fallidas las tareas que quedaron `pending`/`running` tras un reinicio, con auditoria `task.interrupted`.
-- **Frontend:** `ErrorBoundary` evita pantallas en blanco; el chat restaura historial por proyecto; las pestanas cumplen el patron ARIA con navegacion por flechas/Home/End.
+- **Frontend:** `ErrorBoundary` evita pantallas en blanco; el chat restaura historial por proyecto; las pestanas cumplen el patron ARIA con navegacion por flechas/Home/End; historial y reportes cargan paginas de 20 con "Cargar mas".
+- **Operacion:** `scripts/backup.ps1` y `scripts/restore.ps1` (sobre `scripts/backup_restore.py`) crean/restauran ZIP verificables con `manifest.json`, SHA-256 por archivo y comprobacion SQLite; detalles en `docs/development/BACKUP.md`.
 
 ## 9. Pendientes de definicion (fases siguientes)
 
 - Cola de trabajos en proceso frente a dependencia externa (el analisis DXF actual es sincrono; el frontend espera la respuesta con timeout de 180 s).
 - Contratos definitivos de cada agente y herramienta para Revit/SketchUp/MEP y RAG.
 - Autenticacion multiusuario, visor grafico de DXF y edicion controlada con aprobacion.
-- Respaldos y restauracion automatizados (`backup`/`restore`), paginacion incremental de actividad y E2E automatizado.
+- Analisis DXF asincrono con polling, respaldos automaticos programados, E2E automatizado, validacion en CI con PostgreSQL y retencion de datos.

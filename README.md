@@ -158,9 +158,10 @@ OpenCode las descubre automaticamente; tambien sirven como guia si trabajas con 
 - Salud: `GET http://127.0.0.1:8000/api/v1/health`
 - Estado de IA: `GET http://127.0.0.1:8000/api/v1/ai/status`
 - Documentacion interactiva: `http://127.0.0.1:8000/docs`
-- Verificacion completa: `.\scripts\check.ps1` (71 pruebas backend + 14 frontend, Ruff, mypy, typecheck y build)
+- Verificacion completa: `.\scripts\check.ps1` (79 pruebas backend + 15 frontend, Ruff, mypy, typecheck y build)
 - Backend manual: `pytest`, `ruff check .`, `mypy .`
 - Frontend manual: `npm run typecheck`, `npm test`, `npm run build`
+- Respaldo: `.\scripts\backup.ps1` y restauracion: `.\scripts\restore.ps1 <respaldo.zip> -Force` (ver `docs/development/BACKUP.md`)
 
 El prototipo del Dia 10 ya permite crear proyectos, cargar y analizar DXF, revisar areas/perimetros/advertencias/inventario, descargar reportes JSON/CSV/XLSX y conversar con el asistente local (ver `CHANGELOG.md` y `docs/development/FRONTEND.md`).
 
@@ -169,6 +170,17 @@ La auditoria del 2026-12-15 identifica las brechas para convertirlo en una herra
 ### Acceso local y exposicion en red
 
 Por defecto la API solo acepta conexiones locales (`127.0.0.1` / `::1`). Para permitir otros equipos defina `ALLOW_REMOTE=true` y, preferentemente, `API_TOKEN` (los clientes deben enviar `X-API-Token` o `Authorization: Bearer`). La interfaz web integrada esta pensada para uso local; no envia token. Si va a usar planos reales, mantenga el backend en loopback o detras de un proxy confiable y no publique `data/`.
+
+### Respaldo y restauracion
+
+Detenga el backend para restaurar. El respaldo puede hacerse en caliente:
+
+```powershell
+.\scripts\backup.ps1                          # backups\arqai-backup-AAAAMMDD-HHMMSS.zip
+.\scripts\restore.ps1 backups\arqai-backup-AAAAMMDD-HHMMSS.zip -Force
+```
+
+El ZIP incluye `manifest.json` con SHA-256 por archivo y bases SQLite consistentes; la restauracion valida rutas, checksums e integridad y guarda antes un respaldo del estado actual en `backups\pre-restore\`. `backups/` no se versiona. PostgreSQL no se respalda con este script (use `pg_dump`); detalles y limites en `docs/development/BACKUP.md`.
 
 ## Convenciones
 

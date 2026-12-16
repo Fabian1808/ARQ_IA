@@ -50,6 +50,7 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | --- | --- |
 | [`docs/development/ENVIRONMENT.md`](development/ENVIRONMENT.md) | Versiones validadas, decisiones de entorno y registro por dia |
 | [`docs/development/FRONTEND.md`](development/FRONTEND.md) | Estructura de la UI, modos de ejecucion, flujos y pruebas |
+| [`docs/development/BACKUP.md`](development/BACKUP.md) | Respaldo y restauracion verificable de `data/`, limites y pruebas |
 | [`docs/TEST_PLAN.md`](TEST_PLAN.md) | Estrategia, fixtures FX-01..FX-10, casos y validacion manual |
 | [`CONTRIBUTING.md`](../CONTRIBUTING.md) | Entorno, convenciones, flujo de cambio y donde agregar codigo |
 | [`AGENTS.md`](../AGENTS.md) | Reglas para agentes de IA y colaboradores |

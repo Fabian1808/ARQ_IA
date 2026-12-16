@@ -8,7 +8,7 @@
 
 En esta pasada se cerraron los riesgos operativos de mayor impacto de la auditoria del 2026-12-15 sin cambiar las reglas del dominio: la geometria sigue calculandose con codigo determinista, las unidades siguen viniendo de `$INSUNITS` y el asistente solo recibe resumenes verificados.
 
-Resultado verificado: **71 pruebas backend aprobadas** (mas 1 opt-in de Ollama omitida), **14 pruebas frontend aprobadas**, `ruff check .`, `mypy .`, `tsc --noEmit` y `npm run build` en verde. Se agrego CI para repetir esta verificacion en cada push/PR.
+Resultado verificado: **79 pruebas backend aprobadas** (mas 1 opt-in de Ollama omitida), **15 pruebas frontend aprobadas**, `ruff check .`, `mypy .`, `tsc --noEmit` y `npm run build` en verde. Se agrego CI para repetir esta verificacion en cada push/PR.
 
 ## 2. Hallazgos atendidos
 
@@ -17,8 +17,8 @@ Resultado verificado: **71 pruebas backend aprobadas** (mas 1 opt-in de Ollama o
 | P0-1 | Sin integracion continua | **Cerrado** | `.github/workflows/ci.yml`: backend (Python 3.13, pytest, Ruff, mypy) y frontend (Node 22, typecheck, Vitest, build) |
 | P0-2 | Analisis DXF sincrono y sin limites | **Parcial** | Limites configurables de autointerseccion/superposicion con advertencias explicitas, limpieza de reportes parciales y validacion DXF por cabecera acotada; falta cola asincrona con polling |
 | P0-3 | Sin control de acceso ni proteccion de red | **Cerrado para API local** | Bloqueo de clientes no loopback (403 `remote_not_allowed`), `ALLOW_REMOTE=true` explicito y `API_TOKEN` opcional (401 `unauthorized`); la UI integrada no envia token y se documenta como local |
-| P0-4 | Sin respaldo ni restauracion | **Pendiente** | No se agregaron scripts de backup/restore en esta pasada |
-| P1-1 | Actividad truncada sin paginacion | **Pendiente** | La UI sigue cargando las primeras 20 tareas/reportes |
+| P0-4 | Sin respaldo ni restauracion | **Cerrado** | `scripts/backup.ps1`, `scripts/restore.ps1` y `scripts/backup_restore.py`: ZIP con `manifest.json`, SHA-256 por archivo, copia SQLite en linea, validacion completa, respaldo previo y guia `docs/development/BACKUP.md` |
+| P1-1 | Actividad truncada sin paginacion | **Cerrado** | Historial y reportes cargan 20 entradas y ofrecen "Cargar mas (X de Y)" con `limit`/`offset`; contadores con `total` del backend |
 | P1-2 | Chat pierde el hilo al recargar | **Cerrado** | Restauracion desde `/chat/history`, `conversation_id` en `localStorage` y boton "Nueva conversacion" |
 | P1-3 | Contratos TypeScript manuales | **Pendiente** | Sin generacion desde OpenAPI |
 | P1-4 | Sin E2E automatizado | **Pendiente** | Sin Playwright; se conserva validacion manual/opt-in |
@@ -53,32 +53,39 @@ Tambien se corrigieron dos defectos detectados durante la revision:
 
 - `ChatPanel.tsx`: restauracion de historial por proyecto y nueva conversacion.
 - `App.tsx`: pestanas ARIA con navegacion por teclado y `tabpanel` etiquetado.
+- `App.tsx`, `FileWorkspace.tsx`, `ReportsView.tsx` y `api.ts`: paginacion incremental de tareas y reportes con "Cargar mas", contadores basados en `total` y proteccion contra duplicados.
 - `ErrorBoundary.tsx` y `main.tsx`: fallback de render con diagnostico copiable.
+
+### Operacion y scripts
+
+- `scripts/backup_restore.py`: respaldo ZIP verificable (SQLite con API en linea e `integrity_check`, manifiesto con SHA-256, omision de sidecars, advertencia para PostgreSQL), restauracion validada (rutas confinadas, checksums, integridad), rechazo de destino no vacio sin `--force` y respaldo previo en `pre-restore/`.
+- `scripts/backup.ps1` y `scripts/restore.ps1`: envoltorios PowerShell con la misma verificacion de `.venv` y propagacion de codigo de salida.
+- `.gitignore`: `backups/` excluido; `scripts/__init__.py` permite importar el modulo desde las pruebas.
+- `docs/development/BACKUP.md`: guia de uso, contenido, limites y cobertura.
 
 ### Pruebas y CI
 
-- Nuevas pruebas backend de acceso, token, readiness, request ID, recuperacion de tareas, limites de geometria, alias de proveedor y `ai_busy`.
-- Nuevas pruebas frontend de historial, nueva conversacion, teclado y error boundary.
+- Nuevas pruebas backend de acceso, token, readiness, request ID, recuperacion de tareas, limites de geometria, alias de proveedor, `ai_busy` y respaldo/restauracion (8 casos).
+- Nuevas pruebas frontend de historial, nueva conversacion, teclado, error boundary y paginacion incremental.
 - Workflow de CI para backend y frontend.
 
 ## 4. Verificacion ejecutada
 
 | Comando | Resultado |
 | --- | --- |
-| `.\.venv\Scripts\python.exe -m pytest -q` | 71 passed, 1 skipped (Ollama opt-in) |
+| `.\.venv\Scripts\python.exe -m pytest -q` | 79 passed, 1 skipped (Ollama opt-in) |
 | `.\.venv\Scripts\python.exe -m ruff check .` | All checks passed |
-| `.\.venv\Scripts\python.exe -m mypy .` | Success: no issues found in 65 source files |
+| `.\.venv\Scripts\python.exe -m mypy .` | Success: no issues found in 68 source files |
 | `npm run typecheck` | Sin errores |
-| `npm test` | 3 archivos, 14 pruebas aprobadas |
+| `npm test` | 3 archivos, 15 pruebas aprobadas |
 | `npm run build` | Build Vite correcto |
 
-No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador con datos reales en esta pasada; la integracion cubierta es la de pruebas deterministas y build.
+No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador con datos reales en esta pasada; la integracion cubierta es la de pruebas deterministas y build. El respaldo/restauracion se probo sobre directorios temporales, sin tocar `data/` real.
 
 ## 5. Siguientes pasos recomendados
 
 1. **P0-2 completo:** convertir el analisis en tarea de fondo con estados `pending`/`running`/`completed` y polling desde la UI (las tablas ya existen).
-2. **P0-4:** agregar `scripts/backup.ps1` y `scripts/restore.ps1`, con prueba de restauracion sobre `data/`.
-3. **P1-1:** paginacion incremental de tareas y reportes con "cargar mas".
-4. **P1-4 / P1-5:** E2E con Playwright y validacion de migraciones en PostgreSQL dentro de CI.
-5. **P2-6:** visor 2D de solo lectura para revisar contornos y advertencias sin confiar solo en la tabla.
-6. **Seguridad de red:** definir si la UI atendera equipos remotos; en ese caso agregar manejo de token en el cliente y descargas autenticadas.
+2. **P1-4 / P1-5:** E2E con Playwright y validacion de migraciones en PostgreSQL dentro de CI.
+3. **P2-6:** visor 2D de solo lectura para revisar contornos y advertencias sin confiar solo en la tabla.
+4. **Operacion:** programar respaldos automaticos (Programador de tareas), politica de retencion/limpieza y respaldo de PostgreSQL con `pg_dump`.
+5. **Seguridad de red:** definir si la UI atendera equipos remotos; en ese caso agregar manejo de token en el cliente y descargas autenticadas.

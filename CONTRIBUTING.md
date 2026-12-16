@@ -118,6 +118,7 @@ test(api): cubre paginacion de reportes
 | Tipo compartido UI | `apps/frontend/src/types.ts` |
 | Migracion | modelo + `alembic revision --autogenerate` |
 | Fixture de prueba | `infrastructure/scripts/generate_dxf_fixtures.py` |
+| Respaldo/restauracion | `scripts/backup_restore.py`, `scripts/backup.ps1`, `scripts/restore.ps1` + `docs/development/BACKUP.md` |
 | Decision de arquitectura | `docs/decisions/NNNN-titulo.md` |
 
 ## 8. Datos, privacidad y seguridad
@@ -126,6 +127,7 @@ test(api): cubre paginacion de reportes
 - El proyecto es local por defecto; no lo expongas en una red sin autenticacion.
 - El asistente usa Ollama local. No habilites proveedores externos sin autorizacion explicita (`ENABLE_EXTERNAL_AI`).
 - Los reportes y archivos descargados pueden contener informacion del proyecto: tratalos como material privado.
+- Los respaldos de `backups/` (incluidos `pre-restore/`) contienen copia de `data/`: quedan ignorados por Git, no se cifran y deben guardarse en un lugar protegido.
 
 ## 9. Problemas comunes
 

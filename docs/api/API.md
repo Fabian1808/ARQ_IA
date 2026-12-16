@@ -415,5 +415,6 @@ Estado del proveedor sin lanzar error si Ollama esta apagado:
 
 - `GET /app/` sirve la interfaz compilada (si existe `apps/frontend/dist`); `/` redirige alli. En desarrollo se usa Vite en `http://127.0.0.1:5173/` con CORS habilitado para ese origen.
 - Al seleccionar un proyecto la interfaz restaura la ultima conversacion del asistente desde `GET /projects/{id}/chat/history` y guarda el `conversation_id` en `localStorage`; "Nueva conversacion" inicia un hilo limpio.
+- La interfaz carga las primeras 20 tareas y 20 reportes del proyecto y pide paginas siguientes con `GET /projects/{id}/tasks?limit=20&offset=N` y `GET /projects/{id}/reports?limit=20&offset=N` cuando se usa "Cargar mas"; los totales provienen del campo `total`.
 - La interfaz esta pensada para uso local y no envia `API_TOKEN`; si expone la API en red, los clientes deben autenticarse con la cabecera correspondiente.
 - Endpoints de Revit/SketchUp/MEP y RAG (fases posteriores).

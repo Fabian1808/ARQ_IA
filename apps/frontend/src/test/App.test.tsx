@@ -312,6 +312,72 @@ describe("App", () => {
     expect(screen.queryByText("Pregunta previa")).not.toBeInTheDocument();
   });
 
+  it("carga mas actividad por paginas en analisis y reportes", async () => {
+    const user = userEvent.setup();
+    const firstTask = makeTask({
+      task_id: "t1",
+      summary: { ...makeTask().summary, warnings: 1 },
+    });
+    const secondTask = makeTask({
+      task_id: "t2",
+      summary: { ...makeTask().summary, warnings: 2 },
+    });
+    const thirdTask = makeTask({
+      task_id: "t3",
+      summary: { ...makeTask().summary, warnings: 3 },
+    });
+    const firstReport = makeReport({ id: "r1", title: "Reporte inicial" });
+    const secondReport = makeReport({ id: "r2", title: "Reporte adicional" });
+
+    const { calls } = installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [makeProject()], total: 1, limit: 50, offset: 0 },
+      }),
+      ...projectHandlers("p1", {
+        tasks: [firstTask, secondTask],
+        reports: [firstReport],
+      }),
+      "GET /projects/p1/tasks?limit=20&offset=0": () => ({
+        body: { items: [firstTask, secondTask], total: 3, limit: 20, offset: 0 },
+      }),
+      "GET /projects/p1/tasks?limit=20&offset=2": () => ({
+        body: { items: [thirdTask], total: 3, limit: 20, offset: 2 },
+      }),
+      "GET /projects/p1/reports?limit=20&offset=0": () => ({
+        body: { items: [firstReport], total: 2, limit: 20, offset: 0 },
+      }),
+      "GET /projects/p1/reports?limit=20&offset=1": () => ({
+        body: { items: [secondReport], total: 2, limit: 20, offset: 1 },
+      }),
+    });
+
+    render(<App />);
+    await screen.findAllByText("Vivienda unifamiliar");
+
+    const loadTasks = await screen.findByRole("button", { name: "Cargar mas (2 de 3)" });
+    expect(screen.getByText("3 analisis")).toBeInTheDocument();
+    await user.click(loadTasks);
+    expect(await screen.findByText(/3 advertencias/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Cargar mas (2 de 3)" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /Reportes/ }));
+    expect(await screen.findByText("Reporte inicial")).toBeInTheDocument();
+    const loadReports = await screen.findByRole("button", {
+      name: "Cargar mas reportes (1 de 2)",
+    });
+    await user.click(loadReports);
+    expect(await screen.findByText("Reporte adicional")).toBeInTheDocument();
+    expect(
+      calls.some((call) => call.path === "/projects/p1/tasks?limit=20&offset=2"),
+    ).toBe(true);
+    expect(
+      calls.some((call) => call.path === "/projects/p1/reports?limit=20&offset=1"),
+    ).toBe(true);
+  });
+
   it("permite navegar entre pestanas con el teclado", async () => {
     installFetchMock({
       "GET /ai/status": () => ({ body: makeAIStatus() }),

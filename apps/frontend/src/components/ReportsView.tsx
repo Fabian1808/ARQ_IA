@@ -4,16 +4,33 @@ import type { Report } from "../types";
 
 interface ReportsViewProps {
   reports: Report[];
+  reportsTotal: number;
   loading: boolean;
+  loadingMore: boolean;
+  onLoadMore: () => Promise<void>;
   onRefresh: () => void;
 }
 
-export function ReportsView({ reports, loading, onRefresh }: ReportsViewProps) {
+export function ReportsView({
+  reports,
+  reportsTotal,
+  loading,
+  loadingMore,
+  onLoadMore,
+  onRefresh,
+}: ReportsViewProps) {
   return (
     <section className="card" aria-label="Reportes del proyecto">
       <div className="panel-heading">
         <div>
-          <h3>Reportes generados</h3>
+          <h3>
+            Reportes generados{" "}
+            {reportsTotal > reports.length ? (
+              <span className="muted">
+                ({reports.length} de {reportsTotal})
+              </span>
+            ) : null}
+          </h3>
           <p className="muted">
             Cada analisis genera JSON y, opcionalmente, CSV y Excel con fuente, unidades,
             tolerancia y advertencias.
@@ -76,6 +93,20 @@ export function ReportsView({ reports, loading, onRefresh }: ReportsViewProps) {
           ))}
         </ul>
       )}
+      {reports.length < reportsTotal ? (
+        <div className="list-more">
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            onClick={() => void onLoadMore()}
+            disabled={loadingMore}
+          >
+            {loadingMore
+              ? "Cargando…"
+              : `Cargar mas reportes (${reports.length} de ${reportsTotal})`}
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 }

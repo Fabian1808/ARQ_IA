@@ -24,6 +24,8 @@ Prototipo local-first de asistente tecnico de Arquitectura: analiza planos DXF, 
 .\scripts\setup.ps1                  # entorno, dependencias, .env, migraciones
 .\scripts\dev.ps1                    # backend 8000 + Vite 5173
 .\scripts\check.ps1                  # pytest, ruff, mypy, typecheck, vitest, build
+.\scripts\backup.ps1                  # respaldo verificable de data/ en backups/
+.\scripts\restore.ps1 <ruta.zip> -Force  # restauracion con respaldo previo
 .\.venv\Scripts\python.exe scripts\demo_seed.py   # proyecto demo con FX-01
 ```
 
@@ -72,9 +74,9 @@ Carga la skill del area antes de tocar codigo de esa capa.
 
 ## Verificacion minima antes de entregar
 
-- [ ] `pytest` en verde (actualmente 71 pruebas + 1 opt-in de Ollama).
+- [ ] `pytest` en verde (actualmente 79 pruebas + 1 opt-in de Ollama).
 - [ ] `ruff` y `mypy` sin errores.
-- [ ] `tsc`, Vitest (14 pruebas) y build de Vite en verde.
+- [ ] `tsc`, Vitest (15 pruebas) y build de Vite en verde.
 - [ ] Flujo manual probado si tocaste UI, IA o reportes.
 - [ ] Documentacion y changelog actualizados.
 - [ ] Sin cambios en fixtures, `data/`, `.env` ni secretos.
