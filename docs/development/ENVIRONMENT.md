@@ -58,6 +58,15 @@ Las integraciones con AutoCAD, Revit y SketchUp quedan condicionadas a contar co
 - **Calidad:** `pytest` (17 pruebas aprobadas), `ruff check .` y `mypy .` sin errores.
 - **Pendiente:** Ollama no se inicio ni se descargo modelo; se abordara en el Dia 9. PostgreSQL real sigue pendiente de instalacion.
 
-## 7. Proximo registro
+## 7. Fase 1 - Dias 6 a 8 (2026-12-15)
 
-Al iniciar la Fase 2 (Dias 6-8) se registraran las versiones de las fixtures DXF generadas, los resultados esperados congelados y las pruebas de geometria.
+- **Fixtures DXF:** generadas con ezdxf 1.4.5 mediante `infrastructure/scripts/generate_dxf_fixtures.py`; 10 archivos en `tests/fixtures/dxf/` (FX-01 a FX-10), version DXF AC1024 (R2010). Resultados esperados documentados y congelados en `docs/TEST_PLAN.md` y en las pruebas.
+- **Motor geometrico:** `packages/geometry` con soporte de arcos (bulge), tolerancia `1e-6`, deteccion de autointersecciones y superposiciones, y conversion explicita de unidades. Las intersecciones/overlaps con arcos se evaluan con linealizacion angular <= 5 grados (ADR-0003).
+- **Reportes:** `packages/reporting` genera CSV (UTF-8 con BOM) y XLSX (Resumen, Areas, Capas, Bloques, Textos, Inventario, Advertencias).
+- **Persistencia:** migracion `0002_tasks_reports` aplicada a `data/arqai_dev.db`: tablas `tasks`, `task_runs`, `reports`.
+- **Calidad:** 43 pruebas aprobadas, `ruff check .` y `mypy .` sin errores.
+- **Pendiente:** Ollama y modelo local (Dia 9); interfaz web (Dia 10); validacion de las migraciones en PostgreSQL real.
+
+## 8. Proximo registro
+
+Al iniciar los Dias 9-10 se registrara la version/modelo de Ollama, la interfaz web y las pruebas de aceptacion del prototipo CAD.

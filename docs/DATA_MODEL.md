@@ -1,6 +1,6 @@
 # ARQ-AI - Modelo de datos
 
-**Version:** 0.1 (Fase 1, Dias 4-5)\
+**Version:** 0.2 (Fase 1, Dias 6-8)\
 **Referencia:** `ARQ-AI_MASTER_PLAN.md` §14 y §15.
 
 ## 1. Convenciones
@@ -12,7 +12,7 @@
 - Migraciones versionadas con Alembic (`infrastructure/database/migrations/`).
 - Dialecto objetivo: PostgreSQL. Alternativa local de desarrollo: SQLite mediante el mismo contrato SQLAlchemy/Alembic (ADR-0002).
 
-## 2. Tablas implementadas (migracion `0001_initial`)
+## 2. Tablas implementadas (migraciones `0001_initial` y `0002_tasks_reports`)
 
 ### `projects`
 
@@ -68,11 +68,71 @@
 | `details` | JSON | datos adicionales no sensibles |
 | `created_at` | TIMESTAMP WITH TZ | UTC |
 
+### `tasks`
+
+Tarea de agente (por ahora el agente CAD en modo solo lectura).
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `id` | UUID (PK) | |
+| `project_id` | UUID (FK -> `projects.id`, ON DELETE CASCADE, indexado) | |
+| `file_id` | UUID (FK -> `files.id`, ON DELETE SET NULL, nullable, indexado) | |
+| `agent_id` | VARCHAR(50) | p. ej. `cad_agent` |
+| `action` | VARCHAR(100) | p. ej. `analyze_dxf` |
+| `status` | VARCHAR(32) | `running`, `completed`, `completed_with_warnings`, `failed`, `pending_approval`, `approved` |
+| `execution_mode` | VARCHAR(32) | `read_only` en el analisis actual |
+| `input_data` | JSON | entradas de la tarea |
+| `options` | JSON | opciones de analisis solicitadas |
+| `summary` | JSON | resumen de resultados |
+| `result` | JSON | contrato completo de respuesta (nullable) |
+| `warnings` | JSON | lista de advertencias |
+| `error` | JSON | detalle de error (nullable) |
+| `created_at` | TIMESTAMP WITH TZ | UTC |
+| `updated_at` | TIMESTAMP WITH TZ | UTC |
+| `completed_at` | TIMESTAMP WITH TZ | UTC (nullable) |
+
+### `task_runs`
+
+Cada ejecucion registrada de una tarea (base para reintentos e historial).
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `id` | UUID (PK) | |
+| `task_id` | UUID (FK -> `tasks.id`, ON DELETE CASCADE, indexado) | |
+| `status` | VARCHAR(32) | estado de la ejecucion |
+| `started_at` | TIMESTAMP WITH TZ | UTC |
+| `finished_at` | TIMESTAMP WITH TZ | UTC (nullable) |
+| `duration_ms` | INTEGER | duracion en milisegundos (nullable) |
+| `details` | JSON | modo, parser, error, etc. |
+
+### `reports`
+
+Reportes generados y sus archivos en disco.
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `id` | UUID (PK) | |
+| `project_id` | UUID (FK -> `projects.id`, ON DELETE CASCADE, indexado) | |
+| `file_id` | UUID (FK -> `files.id`, ON DELETE SET NULL, nullable, indexado) | |
+| `task_id` | UUID (FK -> `tasks.id`, ON DELETE SET NULL, nullable, indexado) | |
+| `report_type` | VARCHAR(50) | p. ej. `area_report` |
+| `title` | VARCHAR(200) | titulo legible |
+| `json_path` | VARCHAR(512) | ruta relativa, `reports/<report_id>.json` |
+| `csv_path` | VARCHAR(512) | ruta relativa, `exports/<report_id>.csv` (nullable) |
+| `xlsx_path` | VARCHAR(512) | ruta relativa, `exports/<report_id>.xlsx` (nullable) |
+| `metadata` | JSON | resumen, fuente y formatos disponibles |
+| `created_at` | TIMESTAMP WITH TZ | UTC |
+
 ## 3. Relaciones
 
 ```text
 projects 1 ─── N files 1 ─── N file_versions
 projects 1 ─── N audit_events (opcional)
+projects 1 ─── N tasks 1 ─── N task_runs
+projects 1 ─── N reports
+files    1 ─── N tasks (opcional)
+files    1 ─── N reports (opcional)
+tasks    1 ─── N reports (opcional)
 ```
 
 ## 4. Organizacion en disco
@@ -95,4 +155,4 @@ data/
 
 ## 5. Tablas previstas para fases posteriores
 
-Segun el Master Plan §14: `users`, `project_members`, `tasks`, `task_runs`, `agent_registry`, `tool_registry`, `observations`, `reports`, `documents`, `document_chunks`. Se agregaran mediante nuevas migraciones Alembic cuando se implementen las funcionalidades asociadas.
+Segun el Master Plan §14: `users`, `project_members`, `agent_registry`, `tool_registry`, `observations`, `documents`, `document_chunks`. Se agregaran mediante nuevas migraciones Alembic cuando se implementen las funcionalidades asociadas. Las tablas `tasks`, `task_runs` y `reports` ya estan implementadas (migracion `0002_tasks_reports`).

@@ -1,0 +1,550 @@
+"""Orquestacion del analisis DXF: inventario, geometria, reportes y auditoria.
+
+Flujo (Master Plan §6.1): leer copia de trabajo en modo read-only, calcular
+con codigo determinista, registrar tarea/ejecucion, generar reportes y
+devolver evidencia y advertencias. Los originales nunca se modifican.
+"""
+
+import json
+import logging
+import time
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.errors import AppError, InvalidInputError, NotFoundError
+from app.models.entities import Project, Report, StoredFile, Task, TaskRun, utcnow
+from app.schemas.analysis import AnalyzeRequest, TaskResponse
+from app.services.audit import record_audit_event
+from app.services.files import get_file
+from app.services.projects import get_project
+from app.services.storage import ProjectStorage
+from app.services.tasks import empty_task_payload
+from packages.document_processing import DxfDocumentData, read_dxf_inventory
+from packages.geometry import (
+    TOLERANCE,
+    Vertex,
+    analyze_contour,
+    area_to_square_meters,
+    contours_overlap,
+    length_to_meters,
+    unit_info,
+)
+from packages.reporting import export_area_csv, export_area_xlsx
+
+logger = logging.getLogger(__name__)
+
+AGENT_ID = "cad_agent"
+ACTION = "analyze_dxf"
+
+
+def _warning(
+    code: str,
+    message: str,
+    *,
+    entity_handle: str | None = None,
+    layer: str | None = None,
+    details: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    return {
+        "code": code,
+        "message": message,
+        "severity": "warning",
+        "entity_handle": entity_handle,
+        "layer": layer,
+        "details": details,
+    }
+
+
+def _build_analysis(
+    *,
+    record: StoredFile,
+    project: Project,
+    data: DxfDocumentData,
+    options: AnalyzeRequest,
+    task_id: uuid.UUID,
+    report_id: uuid.UUID,
+    report_formats: list[str],
+    created_at: datetime,
+) -> dict[str, Any]:
+    unit = unit_info(data.units_code)
+    units_known = unit.to_meters is not None
+    warnings: list[dict[str, Any]] = []
+    results: list[dict[str, Any]] = []
+    valid_contours: list[tuple[str, tuple[Vertex, ...], str]] = []
+
+    for polyline in data.polylines:
+        metrics = analyze_contour(polyline.vertices, polyline.closed, TOLERANCE)
+        area = metrics.area if options.calculate_area else None
+        perimeter = metrics.perimeter if options.calculate_perimeter else None
+
+        results.append(
+            {
+                "handle": polyline.handle,
+                "entity_type": polyline.entity_type,
+                "layer": polyline.layer,
+                "closed": polyline.closed,
+                "valid": metrics.valid,
+                "status": metrics.status,
+                "vertex_count": metrics.vertex_count,
+                "has_bulges": metrics.has_bulges,
+                "area": area,
+                "area_signed": metrics.area_signed if options.calculate_area else None,
+                "perimeter": perimeter,
+                "length": metrics.length,
+                "area_m2": area_to_square_meters(area, unit) if area is not None else None,
+                "perimeter_m": (
+                    length_to_meters(perimeter, unit) if perimeter is not None else None
+                ),
+                "self_intersecting": metrics.self_intersecting,
+                "issues": metrics.issues,
+            }
+        )
+
+        if metrics.valid:
+            valid_contours.append((polyline.handle, polyline.vertices, polyline.layer))
+            continue
+
+        if metrics.status == "open" and options.detect_open_boundaries:
+            warnings.append(
+                _warning(
+                    "open_polyline",
+                    (
+                        f"Polilinea abierta (handle {polyline.handle}, capa {polyline.layer}): "
+                        "no forma un contorno cerrado y no se calcula area."
+                    ),
+                    entity_handle=polyline.handle,
+                    layer=polyline.layer,
+                    details={"issues": metrics.issues},
+                )
+            )
+        elif metrics.status == "invalid":
+            if "self_intersection" in metrics.issues and options.detect_self_intersections:
+                warnings.append(
+                    _warning(
+                        "self_intersection",
+                        (
+                            f"Contorno autointersectado (handle {polyline.handle}, "
+                            f"capa {polyline.layer}): no se reporta area valida."
+                        ),
+                        entity_handle=polyline.handle,
+                        layer=polyline.layer,
+                        details={"issues": metrics.issues},
+                    )
+                )
+            else:
+                warnings.append(
+                    _warning(
+                        "invalid_contour",
+                        (
+                            f"Contorno invalido (handle {polyline.handle}, "
+                            f"capa {polyline.layer}): {', '.join(metrics.issues)}."
+                        ),
+                        entity_handle=polyline.handle,
+                        layer=polyline.layer,
+                        details={"issues": metrics.issues},
+                    )
+                )
+
+    if not units_known:
+        warnings.append(
+            _warning(
+                "units_unknown",
+                (
+                    "El dibujo no declara unidades conocidas ($INSUNITS="
+                    f"{data.units_code}); los resultados quedan en unidades del dibujo "
+                    "y no se convierten a metros."
+                ),
+                details={"units_code": data.units_code},
+            )
+        )
+
+    if options.detect_duplicates:
+        for group in data.duplicate_groups:
+            warnings.append(
+                _warning(
+                    "duplicate_entities",
+                    (
+                        f"Posibles entidades duplicadas ({group.entity_type}): "
+                        f"{', '.join(group.handles)}. No se elimina nada automaticamente."
+                    ),
+                    entity_handle=group.handles[0] if group.handles else None,
+                    layer=group.layers[0] if group.layers else None,
+                    details={
+                        "entity_type": group.entity_type,
+                        "handles": list(group.handles),
+                        "layers": list(group.layers),
+                    },
+                )
+            )
+
+    if options.detect_overlaps:
+        for first_index in range(len(valid_contours)):
+            handle_a, vertices_a, layer_a = valid_contours[first_index]
+            for second_index in range(first_index + 1, len(valid_contours)):
+                handle_b, vertices_b, layer_b = valid_contours[second_index]
+                if contours_overlap(vertices_a, vertices_b, TOLERANCE):
+                    warnings.append(
+                        _warning(
+                            "overlapping_contours",
+                            (
+                                f"Posibles contornos superpuestos: {handle_a} (capa {layer_a}) y "
+                                f"{handle_b} (capa {layer_b}). No se fusionan ni se suman areas."
+                            ),
+                            entity_handle=handle_a,
+                            layer=layer_a,
+                            details={"handles": [handle_a, handle_b], "layers": [layer_a, layer_b]},
+                        )
+                    )
+
+    if options.check_text_bounds:
+        for text in data.texts:
+            if not text.out_of_bounds:
+                continue
+            excerpt = text.text.strip().replace("\n", " ")[:80]
+            warnings.append(
+                _warning(
+                    "text_out_of_bounds",
+                    (
+                        f"Texto fuera de los limites del dibujo (handle {text.handle}, "
+                        f"capa {text.layer}): '{excerpt}'."
+                    ),
+                    entity_handle=text.handle,
+                    layer=text.layer,
+                    details={"x": text.x, "y": text.y, "entity_type": text.entity_type},
+                )
+            )
+
+    if not data.polylines:
+        warnings.append(
+            _warning(
+                "no_polylines",
+                "No se encontraron polilineas en el modelo; no hay areas que calcular.",
+            )
+        )
+
+    valid_count = sum(1 for result in results if result["status"] == "valid")
+    open_count = sum(1 for result in results if result["status"] == "open")
+    invalid_count = sum(1 for result in results if result["status"] == "invalid")
+
+    summary = {
+        "detected": len(data.polylines),
+        "valid": valid_count,
+        "open": open_count,
+        "invalid": invalid_count,
+        "warnings": len(warnings),
+        "entities_total": data.entities_total,
+        "layers": len(data.layers),
+        "texts": len(data.texts),
+        "blocks_definitions": len(data.blocks),
+        "block_inserts": len(data.block_inserts),
+    }
+
+    source = {
+        "file_id": str(record.id),
+        "filename": record.filename,
+        "file_hash": record.sha256,
+        "units_code": data.units_code,
+        "units": unit.name,
+        "units_label": unit.label,
+        "units_known": units_known,
+        "dxf_version": data.dxf_version,
+        "tolerance": TOLERANCE,
+    }
+
+    inventory = {
+        "entity_counts": data.entity_counts,
+        "layers": [
+            {
+                "name": layer.name,
+                "color": layer.color,
+                "linetype": layer.linetype,
+                "entity_count": layer.entity_count,
+            }
+            for layer in data.layers
+        ],
+        "texts": [
+            {
+                "handle": text.handle,
+                "entity_type": text.entity_type,
+                "layer": text.layer,
+                "text": text.text,
+                "x": text.x,
+                "y": text.y,
+                "out_of_bounds": text.out_of_bounds,
+            }
+            for text in data.texts
+        ],
+        "blocks": {
+            "definitions": [
+                {
+                    "name": block.name,
+                    "entity_count": block.entity_count,
+                    "nested_blocks": list(block.nested_blocks),
+                }
+                for block in data.blocks
+            ],
+            "inserts": [
+                {
+                    "handle": insert.handle,
+                    "name": insert.name,
+                    "layer": insert.layer,
+                    "x": insert.x,
+                    "y": insert.y,
+                    "container": insert.container,
+                }
+                for insert in data.block_inserts
+            ],
+            "total_insert_entities": len(data.block_inserts),
+            "modelspace_inserts": sum(
+                1 for insert in data.block_inserts if insert.container == "modelspace"
+            ),
+        },
+        "dimensions": [
+            {
+                "handle": dimension.handle,
+                "layer": dimension.layer,
+                "dimtype": dimension.dimtype,
+                "text": dimension.text,
+                "measurement": dimension.measurement,
+            }
+            for dimension in data.dimensions
+        ],
+    }
+
+    status = "completed_with_warnings" if warnings else "completed"
+    return {
+        "task_id": str(task_id),
+        "project_id": str(project.id),
+        "file_id": str(record.id),
+        "agent_id": AGENT_ID,
+        "action": ACTION,
+        "status": status,
+        "execution_mode": "read_only",
+        "summary": summary,
+        "results": results,
+        "inventory": inventory,
+        "warnings": warnings,
+        "source": source,
+        "report_id": str(report_id),
+        "report_formats": report_formats,
+        "error": None,
+        "created_at": created_at.isoformat(),
+        "completed_at": None,
+    }
+
+
+def _write_report_files(
+    storage: ProjectStorage,
+    project_id: uuid.UUID,
+    report_id: uuid.UUID,
+    analysis: dict[str, Any],
+    options: AnalyzeRequest,
+) -> tuple[str, str | None, str | None]:
+    json_path = storage.project_path(project_id, "reports", f"{report_id}.json")
+    json_path.write_text(
+        json.dumps(analysis, ensure_ascii=False, indent=2, default=str),
+        encoding="utf-8",
+    )
+
+    csv_relative: str | None = None
+    xlsx_relative: str | None = None
+
+    if options.export_csv:
+        csv_path = storage.project_path(project_id, "exports", f"{report_id}.csv")
+        export_area_csv(csv_path, analysis)
+        csv_relative = f"exports/{report_id}.csv"
+
+    if options.export_xlsx:
+        xlsx_path = storage.project_path(project_id, "exports", f"{report_id}.xlsx")
+        export_area_xlsx(xlsx_path, analysis)
+        xlsx_relative = f"exports/{report_id}.xlsx"
+
+    return f"reports/{report_id}.json", csv_relative, xlsx_relative
+
+
+def analyze_file(
+    db: Session,
+    storage: ProjectStorage,
+    file_id: uuid.UUID,
+    options: AnalyzeRequest,
+) -> Task:
+    """Ejecuta el analisis DXF y devuelve la tarea con resultados completos."""
+    record = get_file(db, file_id)
+    project = get_project(db, record.project_id)
+    working_path = storage.project_path(
+        record.project_id, "working", f"{record.id}{record.extension}"
+    )
+    if not working_path.is_file():
+        raise NotFoundError(
+            "Copia de trabajo del archivo no encontrada",
+            details={"file_id": str(record.id), "path": f"working/{record.id}{record.extension}"},
+        )
+
+    task_id = uuid.uuid4()
+    report_id = uuid.uuid4()
+    report_formats = ["json"]
+    if options.export_csv:
+        report_formats.append("csv")
+    if options.export_xlsx:
+        report_formats.append("xlsx")
+
+    created_at = utcnow()
+    task = Task(
+        id=task_id,
+        project_id=project.id,
+        file_id=record.id,
+        agent_id=AGENT_ID,
+        action=ACTION,
+        status="running",
+        execution_mode="read_only",
+        input_data={"file_id": str(record.id)},
+        options=options.model_dump(),
+        summary={},
+        warnings=[],
+        created_at=created_at,
+        updated_at=created_at,
+    )
+    run = TaskRun(
+        task_id=task_id,
+        status="running",
+        started_at=created_at,
+        details={"mode": "read_only", "parser": "ezdxf"},
+    )
+    db.add(task)
+    db.flush()
+    db.add(run)
+    db.commit()
+
+    started = time.perf_counter()
+    try:
+        data = read_dxf_inventory(working_path)
+        analysis = _build_analysis(
+            record=record,
+            project=project,
+            data=data,
+            options=options,
+            task_id=task_id,
+            report_id=report_id,
+            report_formats=report_formats,
+            created_at=created_at,
+        )
+        completed_at = utcnow()
+        analysis["completed_at"] = completed_at.isoformat()
+
+        json_relative, csv_relative, xlsx_relative = _write_report_files(
+            storage, project.id, report_id, analysis, options
+        )
+        report = Report(
+            id=report_id,
+            project_id=project.id,
+            file_id=record.id,
+            task_id=task_id,
+            report_type="area_report",
+            title=f"Reporte de areas - {record.filename}"[:200],
+            json_path=json_relative,
+            csv_path=csv_relative,
+            xlsx_path=xlsx_relative,
+            report_metadata={
+                "summary": analysis["summary"],
+                "source": analysis["source"],
+                "formats": report_formats,
+            },
+            created_at=completed_at,
+        )
+        db.add(report)
+
+        task = db.get(Task, task_id) or task
+        task.status = str(analysis["status"])
+        task.summary = analysis["summary"]
+        task.result = analysis
+        task.warnings = analysis["warnings"]
+        task.completed_at = completed_at
+        task.updated_at = completed_at
+        task.error = None
+
+        run = db.get(TaskRun, run.id) or run
+        run.status = task.status
+        run.finished_at = completed_at
+        run.duration_ms = int((time.perf_counter() - started) * 1000)
+
+        record_audit_event(
+            db,
+            action="dxf.analyzed",
+            entity_type="task",
+            entity_id=str(task_id),
+            project_id=project.id,
+            details={
+                "file_id": str(record.id),
+                "status": task.status,
+                "summary": analysis["summary"],
+                "report_id": str(report_id),
+            },
+        )
+        record_audit_event(
+            db,
+            action="report.generated",
+            entity_type="report",
+            entity_id=str(report_id),
+            project_id=project.id,
+            details={"formats": report_formats, "task_id": str(task_id)},
+        )
+        db.commit()
+        db.refresh(task)
+        logger.info(
+            "Analisis DXF completado tarea=%s archivo=%s estado=%s",
+            task_id,
+            record.id,
+            task.status,
+        )
+        return task
+    except Exception as exc:  # noqa: BLE001  (se registra y se devuelve error controlado)
+        db.rollback()
+        logger.exception("Fallo el analisis DXF de la tarea %s", task_id)
+        completed_at = utcnow()
+        failed_task = db.get(Task, task_id)
+        if failed_task is not None:
+            failed_task.status = "failed"
+            failed_task.error = {"code": "analysis_failed", "message": str(exc)}
+            failed_task.completed_at = completed_at
+            failed_task.updated_at = completed_at
+            failed_task.summary = {}
+            failed_task.warnings = []
+            failed_task.result = empty_task_payload(failed_task)
+            failed_run = db.scalar(
+                select(TaskRun)
+                .where(TaskRun.task_id == task_id)
+                .order_by(TaskRun.started_at.desc())
+                .limit(1)
+            )
+            if failed_run is not None:
+                failed_run.status = "failed"
+                failed_run.finished_at = completed_at
+                failed_run.duration_ms = int((time.perf_counter() - started) * 1000)
+                failed_run.details = {"mode": "read_only", "error": str(exc)}
+            record_audit_event(
+                db,
+                action="dxf.analysis_failed",
+                entity_type="task",
+                entity_id=str(task_id),
+                project_id=project.id,
+                details={"file_id": str(record.id), "error": str(exc)},
+            )
+            db.commit()
+        if isinstance(exc, AppError):
+            raise
+        raise InvalidInputError(
+            "No se pudo analizar el DXF",
+            details={"task_id": str(task_id), "reason": str(exc)},
+        ) from exc
+
+
+def task_response(task: Task) -> TaskResponse:
+    payload = dict(task.result or empty_task_payload(task))
+    payload["status"] = task.status
+    payload["error"] = task.error
+    payload["completed_at"] = task.completed_at.isoformat() if task.completed_at else None
+    return TaskResponse.model_validate(payload)

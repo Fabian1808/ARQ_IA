@@ -1,6 +1,6 @@
-# ARQ-AI - Plan de pruebas (Fase 0)
+# ARQ-AI - Plan de pruebas
 
-**Version:** 0.1\
+**Version:** 0.2 (Fase 1, Dias 6-8)\
 **Referencia:** `ARQ-AI_MASTER_PLAN.md` §9.4 y §21.
 
 ## 1. Estrategia
@@ -16,28 +16,33 @@ Toda prueba debe declarar su resultado esperado con tolerancia numerica explicit
 
 ## 2. Fixtures DXF de referencia
 
-Los archivos se generaran de forma determinista con `ezdxf` (script versionado en `tests/fixtures/` o `infrastructure/scripts/`) durante la Fase 2. Cada fixture tendra resultado esperado revisado manualmente.
+Los archivos se generan de forma determinista con `ezdxf` mediante `infrastructure/scripts/generate_dxf_fixtures.py` y se guardan en `tests/fixtures/dxf/`. Cada fixture tuvo su resultado esperado revisado y congelado en las pruebas (`apps/backend/tests/test_geometry.py`, `apps/backend/tests/test_dxf_analysis.py`).
 
 | ID | Fixture | Unidades (`$INSUNITS`) | Contenido | Resultado esperado (tolerancia 1e-6) |
 | --- | --- | --- | --- | --- |
 | FX-01 | `fx01_rect_closed_m.dxf` | Metros (6) | LWPOLYLINE rectangular cerrada de 5.00 x 4.00 m en capa `MUROS` | Valida; area = 20.00 m2; perimetro = 18.00 m; cerrada = true |
-| FX-02 | `fx02_open_polyline_m.dxf` | Metros (6) | Polilinea abierta (4 vertices en L: (0,0)-(3,0)-(3,2)-(0,2)) | Abierta; area no calculable como contorno cerrado; se reporta advertencia de contorno abierto; longitud de segmentos = 10.00 m si se informa como dato auxiliar |
-| FX-03 | `fx03_arc_bulge_m.dxf` | Metros (6) | Polilinea cerrada de 4.00 x 4.00 m con un lado sustituido por arco semicircular (bulge = 1, radio 2.00 m) hacia el exterior o interior segun se defina en el script | Valida; area y perimetro calculados con arco (se fijan valores exactos al crear la fixture); debe detectarse la presencia de bulge y no tratarse como cuerda |
-| FX-04 | `fx04_self_intersecting_m.dxf` | Metros (6) | Polilinea cerrada en forma de corbata de boda (0,0)-(4,4)-(4,0)-(0,4) | Cerrada pero autointersectada; invalida para area util; se clasifica como observacion con evidencia; no se reporta area como valida |
+| FX-02 | `fx02_open_polyline_m.dxf` | Metros (6) | Polilinea abierta (4 vertices en L: (0,0)-(3,0)-(3,2)-(0,2)) | Abierta; area no calculable como contorno cerrado; advertencia de contorno abierto; longitud de segmentos = 8.00 m (dato auxiliar) |
+| FX-03 | `fx03_arc_bulge_m.dxf` | Metros (6) | Polilinea cerrada de 4.00 x 4.00 m con el lado inferior sustituido por un arco semicircular (bulge = 1, radio 2.00 m) hacia el exterior | Valida; area = 16 + 2*pi = 22.283185307 m2; perimetro = 12 + 2*pi = 18.283185307 m; `has_bulges` = true |
+| FX-04 | `fx04_self_intersecting_m.dxf` | Metros (6) | Polilinea cerrada en forma de corbata de boda (0,0)-(4,4)-(4,0)-(0,4) | Cerrada pero autointersectada; invalida para area; se clasifica como observacion con evidencia; area y perimetro = null |
 | FX-05 | `fx05_nested_blocks_m.dxf` | Metros (6) | Bloque A (linea + circulo) insertado dentro del bloque B; dos inserciones de B en el layout | Inventario: 2 bloques definidos, 3 inserciones en total (1 en definicion B + 2 en modelo); se detecta anidamiento sin expandir erroneamente el conteo |
-| FX-06 | `fx06_rect_closed_mm.dxf` | Milimetros (4) | LWPOLYLINE rectangular cerrada de 5000 x 4000 mm (equivalente a 5.00 x 4.00 m) | Unidades detectadas = mm; area = 20 000 000 mm2 (20.00 m2 tras conversion explicita); perimetro = 18 000 mm (18.00 m); no asumir metros |
-| FX-07 | `fx07_open_and_closed_mxd.dxf` | Metros (6) | Una polilinea cerrada (2.00 x 3.00 m) y una abierta | detectadas = 2; validas = 1; advertencias/abiertas = 1; area valida = 6.00 m2; perimetro = 10.00 m |
+| FX-06 | `fx06_rect_closed_mm.dxf` | Milimetros (4) | LWPOLYLINE rectangular cerrada de 5000 x 4000 mm (equivalente a 5.00 x 4.00 m) | Unidades detectadas = mm; area = 20 000 000 mm2 (20.00 m2 tras conversion explicita); perimetro = 18 000 mm (18.00 m); no se asume metros |
+| FX-07 | `fx07_open_and_closed_m.dxf` | Metros (6) | Una polilinea cerrada (2.00 x 3.00 m) y una abierta | detectadas = 2; validas = 1; abiertas = 1; area valida = 6.00 m2; perimetro = 10.00 m |
 | FX-08 | `fx08_duplicates_m.dxf` | Metros (6) | Dos LINE identicas superpuestas (mismos extremos) y dos polilineas cerradas identicas | Se reportan como posibles duplicados con evidencia (handles); no se elimina nada automaticamente |
-| FX-09 | `fx09_texts_out_of_bounds_m.dxf` | Metros (6) | TEXT y MTEXT dentro y fuera de los limites del dibujo/extents | Todos los textos se extraen con posicion, capa y handle; los que estan fuera de limites se señalan como observacion, sin descartarlos |
-| FX-10 | `fx10_overlapping_contours_m.dxf` | Metros (6) | Dos polilineas cerradas parcialmente superpuestas (p. ej. 4x4 m y 4x4 m desplazada 2 m en X) | Ambas cerradas; se detecta superposicion como geometria sospechosa; no se fusionan ni se suman areas automaticamente |
+| FX-09 | `fx09_texts_out_of_bounds_m.dxf` | Metros (6) | TEXT y MTEXT dentro y fuera de los limites del dibujo/extents | Todos los textos se extraen con posicion, capa y handle; 1 texto fuera de limites se señala como observacion, sin descartarlo |
+| FX-10 | `fx10_overlapping_contours_m.dxf` | Metros (6) | Dos polilineas cerradas parcialmente superpuestas (4x4 m desplazada 2 m en X) | Ambas cerradas y validas; se detecta superposicion como geometria sospechosa; no se fusionan ni se suman areas automaticamente |
 
 Notas sobre fixtures:
 
-- FX-03: los valores exactos de area/perimetro con arco se calcularan manualmente en la Fase 2 (rectangulo 4x4 con lado curvo: area = 16 +/- area del segmento circular; perimetro = 3 lados rectos + longitud del arco) y se documentaran en la prueba.
-- Los nombres, capas y handles exactos pueden ajustarse al generar los archivos; los resultados esperados deben quedar congelados junto a la fixture.
+- FX-03: el rectangulo 4x4 tiene el lado inferior curvo (semicirculo de radio 2 m): area = 16 + 2*pi; perimetro = 3 lados rectos (12 m) + arco (2*pi). La presencia de bulge se verifica explicitamente.
+- Los handles concretos dependen del archivo generado; las pruebas comparan estructura y valores, no handles fijos.
 - Los dibujos en milimetros y metros son casos obligatorios del Master Plan §9.4.
+- Regeneracion: `.\.venv\Scripts\python.exe infrastructure/scripts/generate_dxf_fixtures.py`. Si una fixture cambia, deben actualizarse sus valores esperados en las pruebas y en esta tabla.
 
-## 3. Pruebas unitarias minimas de la Fase 1-2
+## 3. Pruebas unitarias y de integracion implementadas (Fase 1, Dias 6-8)
+
+Estado actual: 43 pruebas aprobadas (`pytest`), con 12 pruebas unitarias de geometria y 14 de integracion de analisis/reportes, ademas de las pruebas previas de API/almacenamiento.
+
+Cobertura funcional:
 
 - `settings` y `/health` responden con estructura esperada.
 - Creacion/listado/consulta de proyecto; UUID y fechas UTC.
@@ -45,14 +50,15 @@ Notas sobre fixtures:
 - SHA-256 estable; original intacto tras analisis; copia en `working/` creada.
 - Polilinea rectangular cerrada en metros y milimetros (FX-01, FX-06).
 - Polilinea abierta (FX-02, FX-07).
-- Polilinea con arco/bulge (FX-03).
+- Polilinea con arco/bulge (FX-03) con valores exactos `16 + 2*pi` y `12 + 2*pi`.
 - Autointerseccion (FX-04).
 - Bloques anidados (FX-05).
-- Duplicados (FX-08).
+- Duplicados (FX-08) reportados sin eliminar.
 - Textos fuera de limites (FX-09).
 - Contornos superpuestos (FX-10).
-- Exportacion CSV y Excel legibles con fuente, unidad y advertencias.
-- Reporte con hash y version del archivo.
+- Exportacion CSV y Excel legibles con fuente, unidad y advertencias; descarga `json|csv|xlsx`.
+- Reporte con hash y version del archivo; opciones que desactivan exportaciones.
+- Errores 404/409/422 en tareas, reportes y formatos no soportados.
 
 ## 4. Ejecucion
 

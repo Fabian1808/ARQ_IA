@@ -4,6 +4,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido (2026-12-15 - Fase 1, Dias 6-8: CAD/DXF, geometria y reportes)
+
+- Paquete `packages/geometry`: polilineas 2D con soporte exacto de arcos (bulge), area por shoelace + segmento circular, perimetro, deteccion de autointersecciones, contornos degenerados, superposiciones, forma canonica para duplicados y conversion explicita de unidades DXF (`$INSUNITS`); tolerancia documentada `1e-6`.
+- Paquete `packages/document_processing`: inventario DXF con ezdxf (unidades, version, capas, conteo de entidades, textos, bloques anidados e inserciones, cotas, polilineas, limites del dibujo y posibles duplicados).
+- Paquete `packages/reporting`: reporte de areas en CSV y Excel con resumen, fuente, SHA-256, unidades, tolerancia, metodo, advertencias y nota de alcance (area geometrica, no area util).
+- Migracion `0002_tasks_reports` con tablas `tasks`, `task_runs` y `reports`; modelos ORM asociados.
+- Endpoint `POST /api/v1/files/{id}/analyze` (modo read-only) con opciones, contrato de tarea, persistencia y auditoria.
+- Endpoints `GET /api/v1/tasks/{id}`, `POST /api/v1/tasks/{id}/approve`, `GET /api/v1/reports/{id}` y `GET /api/v1/reports/{id}/download?format=json|csv|xlsx`.
+- Fixtures DXF de referencia FX-01 a FX-10 generadas por `infrastructure/scripts/generate_dxf_fixtures.py` en `tests/fixtures/dxf/`.
+- Pruebas: 12 pruebas unitarias de geometria y 14 de integracion de analisis/reportes; total del proyecto 43 pruebas aprobadas.
+- Documentacion: `docs/TEST_PLAN.md` actualizado, `docs/api/API.md`, `docs/DATA_MODEL.md` y ADR-0003.
+
 ### Añadido (2026-12-15 - Fase 1, Dias 3-5)
 
 - Backend FastAPI con fabrica de aplicacion, configuracion Pydantic (`Settings`), logging centralizado y manejo de errores con sobre `{"error": {...}}`.

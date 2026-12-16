@@ -20,8 +20,8 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 | Fase | Estado |
 | --- | --- |
 | 0. Requisitos y entorno | Completada |
-| 1. Backend e IA | En curso: Dias 3-5 completados (API, proyectos, archivos); pendiente Dias 6-10 |
-| 2. CAD/DXF | Pendiente |
+| 1. Backend e IA | En curso: Dias 3-8 completados (API, proyectos, archivos, analisis DXF, geometria y reportes); pendiente IA y frontend (Dias 9-10) |
+| 2. CAD/DXF | En curso: inventario, geometria determinista y reportes completados; pendiente ampliacion de regresion |
 | 3. AutoLISP | Pendiente |
 | 4. Revit | Pendiente |
 | 5. SketchUp | Pendiente |
@@ -85,7 +85,7 @@ uvicorn app.main:app --app-dir apps/backend --host 127.0.0.1 --port 8000 --reloa
 - Documentacion interactiva: `http://127.0.0.1:8000/docs`
 - Pruebas y calidad: `pytest`, `ruff check .`, `mypy .`
 
-El analisis DXF, el motor geometrico, los reportes y el asistente IA se implementaran en los Dias 6-10 (ver `CHANGELOG.md`).
+El analisis DXF (`POST /api/v1/files/{id}/analyze`), el motor geometrico y los reportes CSV/Excel ya estan disponibles. El asistente IA y la interfaz web se implementaran en los Dias 9-10 (ver `CHANGELOG.md`).
 
 ## Convenciones
 
