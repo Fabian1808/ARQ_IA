@@ -19,8 +19,8 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 
 | Fase | Estado |
 | --- | --- |
-| 0. Requisitos y entorno | En curso (estructura, requisitos y especificacion de pruebas creados) |
-| 1. Backend e IA | Pendiente |
+| 0. Requisitos y entorno | Completada |
+| 1. Backend e IA | En curso: Dias 3-5 completados (API, proyectos, archivos); pendiente Dias 6-10 |
 | 2. CAD/DXF | Pendiente |
 | 3. AutoLISP | Pendiente |
 | 4. Revit | Pendiente |
@@ -34,6 +34,8 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 - [`ARQ-AI_MASTER_PLAN.md`](ARQ-AI_MASTER_PLAN.md) - Plan maestro (documento rector).
 - [`REQUIREMENTS.md`](REQUIREMENTS.md) - Requisitos funcionales y casos de uso P0.
 - [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) - Diseño tecnico inicial.
+- [`docs/api/API.md`](docs/api/API.md) - Endpoints y contratos HTTP.
+- [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) - Modelo de datos implementado.
 - [`docs/development/ENVIRONMENT.md`](docs/development/ENVIRONMENT.md) - Registro del entorno y versiones detectadas.
 - [`docs/decisions/`](docs/decisions/) - Registro de decisiones de arquitectura (ADR).
 - [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) - Estrategia de pruebas y fixtures DXF de referencia.
@@ -66,7 +68,24 @@ pip install -e ".[dev]"
 Copy-Item .env.example .env   # completar valores locales; .env no se versiona
 ```
 
-La aplicacion aun no tiene servidor ejecutable: el backend se implementara en la Fase 1 (ver `CHANGELOG.md`).
+Sin PostgreSQL/Docker instalados, en `.env` usar la alternativa local:
+
+```dotenv
+DATABASE_URL=sqlite:///./data/arqai_dev.db
+```
+
+Aplicar migraciones y levantar el backend:
+
+```powershell
+alembic upgrade head
+uvicorn app.main:app --app-dir apps/backend --host 127.0.0.1 --port 8000 --reload
+```
+
+- Salud: `GET http://127.0.0.1:8000/api/v1/health`
+- Documentacion interactiva: `http://127.0.0.1:8000/docs`
+- Pruebas y calidad: `pytest`, `ruff check .`, `mypy .`
+
+El analisis DXF, el motor geometrico, los reportes y el asistente IA se implementaran en los Dias 6-10 (ver `CHANGELOG.md`).
 
 ## Convenciones
 

@@ -1,0 +1,64 @@
+"""Endpoints de proyectos y carga de archivos."""
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, File, Query, UploadFile, status
+
+from app.api.deps import AppSettings, DbSession, Storage
+from app.schemas.file import FileListResponse, FileRead
+from app.schemas.project import ProjectCreate, ProjectListResponse, ProjectRead
+from app.services.files import list_project_files, to_file_read, upload_file
+from app.services.projects import create_project, get_project, list_projects
+
+router = APIRouter(prefix="/projects", tags=["projects"])
+
+
+@router.post("", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)
+def create_project_endpoint(
+    payload: ProjectCreate, db: DbSession, storage: Storage
+) -> ProjectRead:
+    project = create_project(db, storage, payload)
+    return ProjectRead.model_validate(project)
+
+
+@router.get("", response_model=ProjectListResponse)
+def list_projects_endpoint(
+    db: DbSession,
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> ProjectListResponse:
+    items, total = list_projects(db, limit=limit, offset=offset)
+    return ProjectListResponse(
+        items=[ProjectRead.model_validate(item) for item in items],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/{project_id}", response_model=ProjectRead)
+def get_project_endpoint(project_id: uuid.UUID, db: DbSession) -> ProjectRead:
+    return ProjectRead.model_validate(get_project(db, project_id))
+
+
+@router.post(
+    "/{project_id}/files",
+    response_model=FileRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def upload_file_endpoint(
+    project_id: uuid.UUID,
+    db: DbSession,
+    storage: Storage,
+    settings: AppSettings,
+    file: Annotated[UploadFile, File()],
+) -> FileRead:
+    record = upload_file(db, storage, settings, project_id, file)
+    return to_file_read(record)
+
+
+@router.get("/{project_id}/files", response_model=FileListResponse)
+def list_project_files_endpoint(project_id: uuid.UUID, db: DbSession) -> FileListResponse:
+    items, total = list_project_files(db, project_id)
+    return FileListResponse(items=[to_file_read(item) for item in items], total=total)

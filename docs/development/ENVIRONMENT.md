@@ -49,6 +49,15 @@ Las integraciones con AutoCAD, Revit y SketchUp quedan condicionadas a contar co
 - Las versiones instaladas quedaron congeladas en `infrastructure/scripts/requirements.lock.txt`.
 - Aun no existen pruebas ni codigo de aplicacion: se ejecutaran a partir de la Fase 1.
 
-## 6. Proximo registro
+## 6. Fase 1 - Dias 3 a 5 (2026-12-15)
 
-Al iniciar la Fase 1 se registrara la version de Ollama, el modelo local elegido y la configuracion de persistencia elegida ante la ausencia de PostgreSQL/Docker.
+- **Persistencia:** ante la ausencia de PostgreSQL/Docker se adopto SQLAlchemy 2 + Alembic con SQLite local (`DATABASE_URL=sqlite:///./data/arqai_dev.db` en `.env` local, ignorado por Git) y PostgreSQL como objetivo (ADR-0002). Se aplico `alembic upgrade head` sobre `data/arqai_dev.db`: tablas `projects`, `files`, `file_versions`, `audit_events` y `alembic_version`.
+- **Dependencia agregada:** `python-multipart` (necesaria para cargas `multipart/form-data` de FastAPI); archivo de bloqueo actualizado.
+- **Backend:** FastAPI con `/api/v1/health`, proyectos (`POST/GET /projects`, `GET /projects/{id}`) y archivos (`POST/GET /projects/{id}/files`, `GET /files/{id}`).
+- **Smoke test real:** servidor Uvicorn levantado en `127.0.0.1:8011` con `--app-dir apps/backend`; `GET /api/v1/health` respondio `{"status":"ok","app":"ARQ-AI","version":"0.0.0","environment":"development"}`.
+- **Calidad:** `pytest` (17 pruebas aprobadas), `ruff check .` y `mypy .` sin errores.
+- **Pendiente:** Ollama no se inicio ni se descargo modelo; se abordara en el Dia 9. PostgreSQL real sigue pendiente de instalacion.
+
+## 7. Proximo registro
+
+Al iniciar la Fase 2 (Dias 6-8) se registraran las versiones de las fixtures DXF generadas, los resultados esperados congelados y las pruebas de geometria.
