@@ -43,3 +43,12 @@ class InvalidInputError(AppError):
 class PathSecurityError(AppError):
     status_code = 400
     code = "invalid_path"
+
+
+class ServiceUnavailableError(AppError):
+    status_code = 503
+    code = "service_unavailable"
+
+
+class AIUnavailableError(ServiceUnavailableError):
+    code = "ai_unavailable"

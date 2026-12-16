@@ -1,6 +1,6 @@
 # ARQ-AI - API HTTP
 
-**Version:** v1 (Fase 1, Dias 3-8)\
+**Version:** v1 (Fase 1, Dias 3-9)\
 **Prefijo:** `/api/v1`\
 **Base local:** `http://127.0.0.1:8000`\
 **OpenAPI interactivo:** `/docs` (Swagger UI) y `/openapi.json`\
@@ -24,7 +24,7 @@
 }
 ```
 
-Codigos de error usados: `validation_error` (422), `not_found` (404), `unsupported_media_type` (415), `payload_too_large` (413), `invalid_input` (422), `invalid_path` (400), `internal_error` (500), `http_error` (otros).
+Codigos de error usados: `validation_error` (422), `not_found` (404), `unsupported_media_type` (415), `payload_too_large` (413), `invalid_input` (422), `invalid_path` (400), `service_unavailable` (503), `ai_unavailable` (503), `internal_error` (500), `http_error` (otros).
 
 ## 2. Endpoints implementados
 
@@ -250,7 +250,108 @@ Contenido de los reportes:
 - **CSV:** cabecera `#` con metadatos (archivo, hash, unidades, tolerancia, metodo, nota) y filas por polilinea; las advertencias se anexan al final. Codificacion UTF-8 con BOM para Excel.
 - **XLSX:** hojas `Resumen`, `Areas`, `Capas`, `Bloques`, `Textos`, `Inventario` y `Advertencias`.
 
-## 3. Endpoints previstos (aun no implementados)
+## 3. Asistente IA local
 
-- `POST /api/v1/projects/{id}/chat` (Dia 9, asistente IA local).
+El asistente usa Ollama en `http://127.0.0.1:11434` con el modelo configurado (`OLLAMA_MODEL`, por defecto `qwen3.5:4b`). Es **local-first**: no se envian datos a servicios externos y no se requiere autorizacion de red.
+
+Reglas de privacidad y fundamentacion:
+
+1. El modelo **nunca recibe el archivo DXF completo** ni geometria cruda. Solo recibe un resumen acotado (unos 6000 caracteres por defecto) con fuente, hash, unidades, conteos, areas validas (hasta 40), advertencias (hasta 20) e inventario.
+2. El usuario puede desactivar el contexto de analisis con `include_analysis_context=false`; en ese caso solo se envia el nombre/descripcion del proyecto y la pregunta.
+3. La respuesta incluye `context` con lo que se envio (tarea/reporte, archivo, unidades, resumen, caracteres y si hubo truncamiento) para trazabilidad.
+4. Se registra auditoria (`assistant.chat`) con proveedor, modelo, finalidad, longitudes y tarea/reporte, **sin** el contenido de los mensajes.
+5. El contexto y los nombres de capas se tratan como datos no confiables (defensa ante inyeccion de prompts). El modelo no ejecuta herramientas ni comandos.
+
+### POST `/api/v1/projects/{project_id}/chat`
+
+Cuerpo:
+
+```json
+{
+  "message": "Que area se calculo y que no puedo concluir?",
+  "conversation_id": "uuid opcional; si se omite se crea una nueva",
+  "task_id": "uuid opcional; tarea de analisis a usar como contexto",
+  "report_id": "uuid opcional; reporte a usar como contexto (no ambos)",
+  "include_analysis_context": true,
+  "history_limit": 6
+}
+```
+
+- `message`: obligatorio, 1-8000 caracteres tras `strip`.
+- `task_id` y `report_id` son mutuamente excluyentes; si ambos se envian, 422.
+- Si no se indica ninguno, se usa el ultimo analisis completado del proyecto (`context.auto_selected=true`).
+- `history_limit`: 0-20; se acota ademas con `AI_MAX_HISTORY_MESSAGES` (8 por defecto).
+- La tarea o el reporte deben pertenecer al proyecto; si no, 404 `not_found`.
+
+Respuesta 200:
+
+```json
+{
+  "conversation_id": "uuid",
+  "reply": "Segun el resumen verificado...",
+  "provider": "ollama",
+  "model": "qwen3.5:4b",
+  "duration_ms": 6900,
+  "context": {
+    "task_id": "uuid",
+    "report_id": null,
+    "file_id": "uuid",
+    "filename": "fx01_rect_closed_m.dxf",
+    "units": "m",
+    "summary": {"detected": 1, "valid": 1, "open": 0, "invalid": 0, "warnings": 0},
+    "warnings_count": 0,
+    "context_chars": 1234,
+    "truncated": false,
+    "auto_selected": false
+  },
+  "usage": {"prompt_tokens": 812, "completion_tokens": 240},
+  "warnings": [],
+  "created_at": "2026-12-15T00:00:00Z"
+}
+```
+
+Errores:
+
+- 503 `ai_unavailable` si Ollama no responde, el modelo no esta instalado, el asistente esta deshabilitado (`AI_ENABLED=false`) o el proveedor no es local.
+- El detalle incluye `code`, `reason`, `provider` y `model` para diagnostico local.
+
+### GET `/api/v1/projects/{project_id}/chat/history`
+
+Parametros: `conversation_id` (opcional) y `limit` (1-200, por defecto 50). Devuelve los ultimos mensajes en orden cronologico:
+
+```json
+{
+  "items": [
+    {"id": "uuid", "conversation_id": "uuid", "role": "user", "content": "...", "provider": null, "model": null, "created_at": "..."},
+    {"id": "uuid", "conversation_id": "uuid", "role": "assistant", "content": "...", "provider": "ollama", "model": "qwen3.5:4b", "created_at": "..."}
+  ],
+  "total": 2,
+  "limit": 50,
+  "conversation_id": "uuid"
+}
+```
+
+### GET `/api/v1/ai/status`
+
+Estado del proveedor sin lanzar error si Ollama esta apagado:
+
+```json
+{
+  "enabled": true,
+  "provider": "local",
+  "base_url": "http://127.0.0.1:11434",
+  "model": "qwen3.5:4b",
+  "available": true,
+  "model_available": true,
+  "models": ["qwen2.5-coder:7b", "qwen3.5:4b"],
+  "think": false,
+  "external_ai_enabled": false,
+  "timeout_seconds": 120.0,
+  "error": null
+}
+```
+
+## 4. Endpoints previstos (aun no implementados)
+
+- Interfaz web del Dia 10 (no es un endpoint; consumira estos contratos).
 - Endpoints de Revit/SketchUp/MEP y RAG (fases posteriores).

@@ -20,7 +20,7 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 | Fase | Estado |
 | --- | --- |
 | 0. Requisitos y entorno | Completada |
-| 1. Backend e IA | En curso: Dias 3-8 completados (API, proyectos, archivos, analisis DXF, geometria y reportes); pendiente IA y frontend (Dias 9-10) |
+| 1. Backend e IA | En curso: Dias 3-9 completados (API, proyectos, archivos, analisis DXF, geometria, reportes y asistente IA local); pendiente interfaz web (Dia 10) |
 | 2. CAD/DXF | En curso: inventario, geometria determinista y reportes completados; pendiente ampliacion de regresion |
 | 3. AutoLISP | Pendiente |
 | 4. Revit | Pendiente |
@@ -46,7 +46,7 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 ```text
 apps/backend/         Backend FastAPI (en construccion por fases)
 apps/frontend/        Frontend React + TypeScript (fase posterior)
-packages/             Paquetes reutilizables: dominio, contratos, geometria, documentos, reportes
+packages/             Paquetes reutilizables: dominio, contratos, geometria, documentos, reportes, IA
 agents/               Especificacion/implementacion de agentes por dominio
 integrations/         Adaptadores AutoCAD/DXF, Revit y SketchUp
 infrastructure/       Docker, base de datos y scripts de soporte
@@ -81,11 +81,19 @@ alembic upgrade head
 uvicorn app.main:app --app-dir apps/backend --host 127.0.0.1 --port 8000 --reload
 ```
 
+Para el asistente IA local, iniciar Ollama y verificar el modelo configurado:
+
+```powershell
+ollama serve
+ollama pull qwen3.5:4b   # o ajustar OLLAMA_MODEL a un modelo ya instalado
+```
+
 - Salud: `GET http://127.0.0.1:8000/api/v1/health`
+- Estado de IA: `GET http://127.0.0.1:8000/api/v1/ai/status`
 - Documentacion interactiva: `http://127.0.0.1:8000/docs`
 - Pruebas y calidad: `pytest`, `ruff check .`, `mypy .`
 
-El analisis DXF (`POST /api/v1/files/{id}/analyze`), el motor geometrico y los reportes CSV/Excel ya estan disponibles. El asistente IA y la interfaz web se implementaran en los Dias 9-10 (ver `CHANGELOG.md`).
+El analisis DXF (`POST /api/v1/files/{id}/analyze`), el motor geometrico, los reportes CSV/Excel y el asistente IA local (`POST /api/v1/projects/{id}/chat`) ya estan disponibles. La interfaz web se implementara en el Dia 10 (ver `CHANGELOG.md`).
 
 ## Convenciones
 

@@ -30,8 +30,17 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/arqai_dev.db"
 
     ollama_base_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = ""
+    ollama_model: str = "qwen3.5:4b"
+    ollama_think: bool = False
+    ollama_timeout_seconds: float = 120.0
+    ollama_keep_alive: str = "5m"
     ai_provider: str = "local"
+    ai_enabled: bool = True
+    ai_temperature: float = 0.2
+    ai_num_predict: int = 700
+    ai_max_reply_chars: int = 8000
+    ai_max_context_chars: int = 6000
+    ai_max_history_messages: int = 8
     enable_external_ai: bool = False
 
     storage_root: Path = Path("./data")

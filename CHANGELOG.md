@@ -4,6 +4,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido (2026-12-15 - Fase 1, Dia 9: asistente IA local)
+
+- Paquete `packages/ai`: contrato `ChatProvider`/`ChatMessage`/`ChatResult`, error controlado `AIProviderError` y proveedor `OllamaProvider` sobre `/api/chat` (sin SDK adicional, con `think` configurable, timeout, modelo y `keep_alive`).
+- Configuracion `OLLAMA_MODEL=qwen3.5:4b`, `OLLAMA_THINK=false`, `OLLAMA_TIMEOUT_SECONDS`, `AI_ENABLED`, `AI_TEMPERATURE`, `AI_NUM_PREDICT`, `AI_MAX_CONTEXT_CHARS` y `AI_MAX_HISTORY_MESSAGES`.
+- Migracion `0003_chat_messages` y tabla `chat_messages` (conversacion por proyecto, rol, contenido, proveedor/modelo, tarea de contexto y metadatos).
+- Servicio `assistant`: construye un **contexto verificado y acotado** desde `tasks`/`reports` (fuente, hash, unidades, resumen, areas validas, advertencias e inventario), sin leer ni enviar el DXF completo; selecciona el ultimo analisis si no se indica tarea; incorpora historial reciente.
+- Endpoint `POST /api/v1/projects/{id}/chat` con consentimiento de contexto (`include_analysis_context`), `task_id`/`report_id` opcionales y respuesta con proveedor, modelo, uso, contexto enviado y advertencias.
+- Endpoints `GET /api/v1/projects/{id}/chat/history` y `GET /api/v1/ai/status` (estado del proveedor, modelos instalados y disponibilidad del modelo configurado).
+- Auditoria `assistant.chat` y `assistant.chat_failed` sin almacenar contenido sensible en el evento; errores 503 `ai_unavailable` cuando Ollama no responde o el modelo no esta disponible.
+- Pruebas: 11 pruebas deterministas con proveedor falso (contexto, historial, aislamiento por proyecto, validaciones, fallos y estado) y 1 prueba de integracion real con Ollama (opt-in `ARQAI_TEST_OLLAMA=1`).
+- Validacion real: Ollama 0.40.21 y modelo `qwen3.5:4b` sobre NVIDIA RTX 4060; respuesta en ~7 s con `OLLAMA_THINK=false`.
+- Documentacion: `docs/api/API.md`, `docs/DATA_MODEL.md`, `docs/TEST_PLAN.md`, `docs/development/ENVIRONMENT.md` y ADR-0004.
+
 ### Añadido (2026-12-15 - Fase 1, Dias 6-8: CAD/DXF, geometria y reportes)
 
 - Paquete `packages/geometry`: polilineas 2D con soporte exacto de arcos (bulge), area por shoelace + segmento circular, perimetro, deteccion de autointersecciones, contornos degenerados, superposiciones, forma canonica para duplicados y conversion explicita de unidades DXF (`$INSUNITS`); tolerancia documentada `1e-6`.

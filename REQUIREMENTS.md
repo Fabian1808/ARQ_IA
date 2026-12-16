@@ -84,16 +84,18 @@ Fuera del MVP: aprobacion de expedientes, certificacion de cumplimiento normativ
 
 ## 5. Criterios de aceptacion del MVP (Master Plan §21.4)
 
-- [ ] Se puede crear y consultar un proyecto.
-- [ ] Se puede cargar un DXF valido.
-- [ ] Se extraen entidades y capas.
-- [ ] Se identifican contornos cerrados y abiertos.
-- [ ] Las areas coinciden con casos de prueba conocidos dentro de la tolerancia definida.
-- [ ] Se exporta un Excel legible.
-- [ ] Se conserva el archivo original.
-- [ ] Se registra la ejecucion.
-- [ ] Se muestran advertencias.
-- [ ] No se ejecuta ninguna modificacion sin aprobacion.
+Estado al Dia 9: criterios verificados a nivel de backend y pruebas automatizadas; la interfaz web del Dia 10 completara la experiencia de usuario.
+
+- [x] Se puede crear y consultar un proyecto.
+- [x] Se puede cargar un DXF valido.
+- [x] Se extraen entidades y capas.
+- [x] Se identifican contornos cerrados y abiertos.
+- [x] Las areas coinciden con casos de prueba conocidos dentro de la tolerancia definida.
+- [x] Se exporta un Excel legible.
+- [x] Se conserva el archivo original.
+- [x] Se registra la ejecucion.
+- [x] Se muestran advertencias.
+- [x] No se ejecuta ninguna modificacion sin aprobacion.
 
 ## 6. Revisiones futuras
 

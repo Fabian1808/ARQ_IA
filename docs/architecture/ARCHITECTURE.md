@@ -1,6 +1,6 @@
 # ARQ-AI - Arquitectura tecnica (borrador inicial)
 
-**Version:** 0.1 (Fase 0)\
+**Version:** 0.2 (Fase 1, Dia 9)\
 **Referencia:** `ARQ-AI_MASTER_PLAN.md` Parte II, Parte III, Parte VII y Parte VIII.
 
 ## 1. Vision general
@@ -44,6 +44,7 @@ packages/
   geometry/            Motor geometrico determinista (areas, perimetros, validaciones)
   document_processing/ Procesamiento DXF/PDF/Office
   reporting/           Exportacion CSV/Excel/PDF/DOCX
+  ai/                  Contrato ChatProvider y proveedor Ollama local
 ```
 
 La estructura de carpetas fue creada en la Fase 0; los modulos se implementaran de forma incremental (Dias 3-10 del Master Plan) sin crear archivos vacios que simulen avance.
@@ -66,8 +67,16 @@ La estructura de carpetas fue creada en la Fase 0; los modulos se implementaran 
 
 Los contratos definitivos se implementaran con Pydantic y JSON Schema en la Fase 1. Campos de referencia del Master Plan §8: `task_id`, `project_id`, `agent_id`, `action`, `input`, `options`, `execution(mode, timeout_seconds)`; respuesta con `status`, `summary`, `results`, `warnings` y `source(file_id, file_hash, units)`.
 
-## 6. Pendientes de definicion (fases siguientes)
+## 6. Asistente IA (Dia 9, ADR-0004)
 
-- Estrategia de persistencia local ante ausencia de PostgreSQL/Docker (Dia 4).
-- Cola de trabajos en proceso frente a dependencia externa.
-- Contratos definitivos de cada agente y herramienta.
+- `packages/ai` define `ChatProvider`; `OllamaProvider` implementa `chat`, `list_models` y `available` mediante HTTP local.
+- `app/services/assistant.py` resuelve el proyecto, arma un contexto acotado desde `tasks`/`reports` (fuente, hash, unidades, resumen, areas validas, advertencias e inventario), agrega el historial reciente y llama al proveedor.
+- **Nunca** se envia el DXF completo ni geometria cruda; no se leen archivos desde el servicio del asistente.
+- La conversacion se persiste en `chat_messages` por `conversation_id`; se audita `assistant.chat` / `assistant.chat_failed` sin contenido de mensajes.
+- Si Ollama no esta disponible o falta el modelo, se devuelve `503 ai_unavailable`; no se genera una respuesta de respaldo.
+
+## 7. Pendientes de definicion (fases siguientes)
+
+- Cola de trabajos en proceso frente a dependencia externa (el analisis DXF actual es sincrono).
+- Contratos definitivos de cada agente y herramienta para Revit/SketchUp/MEP y RAG.
+- Interfaz web (Dia 10).

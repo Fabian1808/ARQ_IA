@@ -1,6 +1,6 @@
 # ARQ-AI - Modelo de datos
 
-**Version:** 0.2 (Fase 1, Dias 6-8)\
+**Version:** 0.3 (Fase 1, Dias 6-9)\
 **Referencia:** `ARQ-AI_MASTER_PLAN.md` §14 y §15.
 
 ## 1. Convenciones
@@ -12,7 +12,7 @@
 - Migraciones versionadas con Alembic (`infrastructure/database/migrations/`).
 - Dialecto objetivo: PostgreSQL. Alternativa local de desarrollo: SQLite mediante el mismo contrato SQLAlchemy/Alembic (ADR-0002).
 
-## 2. Tablas implementadas (migraciones `0001_initial` y `0002_tasks_reports`)
+## 2. Tablas implementadas (migraciones `0001_initial`, `0002_tasks_reports` y `0003_chat_messages`)
 
 ### `projects`
 
@@ -123,6 +123,23 @@ Reportes generados y sus archivos en disco.
 | `metadata` | JSON | resumen, fuente y formatos disponibles |
 | `created_at` | TIMESTAMP WITH TZ | UTC |
 
+### `chat_messages`
+
+Mensajes de las conversaciones del asistente IA, por proyecto.
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `id` | UUID (PK) | |
+| `project_id` | UUID (FK -> `projects.id`, ON DELETE CASCADE, indexado) | |
+| `conversation_id` | UUID (indexado) | agrupa los mensajes de un hilo |
+| `role` | VARCHAR(16) | `user` o `assistant` (el prompt de sistema no se persiste) |
+| `content` | TEXT | mensaje completo |
+| `provider` | VARCHAR(50) | p. ej. `ollama`; nulo en mensajes de usuario |
+| `model` | VARCHAR(100) | modelo usado; nulo en mensajes de usuario |
+| `context_task_id` | UUID (FK -> `tasks.id`, ON DELETE SET NULL, nullable) | tarea de analisis usada como contexto |
+| `metadata` | JSON | caracteres de contexto, truncamiento, uso de tokens y duracion |
+| `created_at` | TIMESTAMP WITH TZ | UTC |
+
 ## 3. Relaciones
 
 ```text
@@ -130,9 +147,11 @@ projects 1 ─── N files 1 ─── N file_versions
 projects 1 ─── N audit_events (opcional)
 projects 1 ─── N tasks 1 ─── N task_runs
 projects 1 ─── N reports
+projects 1 ─── N chat_messages (agrupadas por conversation_id)
 files    1 ─── N tasks (opcional)
 files    1 ─── N reports (opcional)
 tasks    1 ─── N reports (opcional)
+tasks    1 ─── N chat_messages (contexto, opcional)
 ```
 
 ## 4. Organizacion en disco
@@ -155,4 +174,4 @@ data/
 
 ## 5. Tablas previstas para fases posteriores
 
-Segun el Master Plan §14: `users`, `project_members`, `agent_registry`, `tool_registry`, `observations`, `documents`, `document_chunks`. Se agregaran mediante nuevas migraciones Alembic cuando se implementen las funcionalidades asociadas. Las tablas `tasks`, `task_runs` y `reports` ya estan implementadas (migracion `0002_tasks_reports`).
+Segun el Master Plan §14: `users`, `project_members`, `agent_registry`, `tool_registry`, `observations`, `documents`, `document_chunks`. Se agregaran mediante nuevas migraciones Alembic cuando se implementen las funcionalidades asociadas. Las tablas `tasks`, `task_runs`, `reports` y `chat_messages` ya estan implementadas (migraciones `0002_tasks_reports` y `0003_chat_messages`).

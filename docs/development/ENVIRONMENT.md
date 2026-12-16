@@ -13,7 +13,7 @@
 | npm | 11.17.0 | OK |
 | Git | 2.47.1.windows.1 | OK, repositorio inicializado en rama `main` |
 | VS Code | Instalado (`code.cmd`) | OK |
-| Ollama | Cliente 0.40.21 instalado; servicio no estaba en ejecucion durante el registro | OK con observacion |
+| Ollama | Cliente/servidor 0.40.21; modelos `qwen3.5:4b` y `qwen2.5-coder:7b` instalados | OK, validado el 2026-12-15 |
 
 **Observacion Python:** el Master Plan recomienda Python 3.12 o version compatible validada. La maquina tiene 3.13.17. Dependencias como FastAPI, Pydantic, SQLAlchemy 2.1+, ezdxf, pandas, numpy, openpyxl y PyMuPDF soportan 3.13; se validara su instalacion en la Fase 1 y se congelaran versiones en el archivo de dependencias. Si alguna dependencia falla, se instalara Python 3.12 en un entorno dedicado.
 
@@ -34,7 +34,7 @@ Las integraciones con AutoCAD, Revit y SketchUp quedan condicionadas a contar co
 | Docker Desktop | No instalado | PostgreSQL portatil o instalador nativo de PostgreSQL en Windows; para desarrollo inicial, SQLite via SQLAlchemy manteniendo migraciones Alembic y dialecto compatible |
 | PostgreSQL / psql | No instalado | Instalacion nativa (EDB/PostgreSQL Windows) antes de la Fase 1 si se requiere fidelidad total |
 | pgvector | Pendiente (requiere PostgreSQL) | Fase 7 (RAG) |
-| Ollama en ejecucion | Servicio no activo en el registro | Iniciar `ollama serve` y descargar modelo pequeno cuantizado en la Fase 1 |
+| Ollama en ejecucion | Validado en el Dia 9 (`ollama serve` en `127.0.0.1:11434`) | Modelo por defecto `qwen3.5:4b`; alternativa `qwen2.5-coder:7b` |
 
 ## 4. Registro de decisiones operativas
 
@@ -67,6 +67,17 @@ Las integraciones con AutoCAD, Revit y SketchUp quedan condicionadas a contar co
 - **Calidad:** 43 pruebas aprobadas, `ruff check .` y `mypy .` sin errores.
 - **Pendiente:** Ollama y modelo local (Dia 9); interfaz web (Dia 10); validacion de las migraciones en PostgreSQL real.
 
-## 8. Proximo registro
+## 8. Fase 1 - Dia 9 (2026-12-15)
 
-Al iniciar los Dias 9-10 se registrara la version/modelo de Ollama, la interfaz web y las pruebas de aceptacion del prototipo CAD.
+- **Ollama:** servicio 0.40.21 escuchando en `http://127.0.0.1:11434`. Modelos disponibles: `qwen3.5:4b` (3.32 GB, vision + razonamiento) y `qwen2.5-coder:7b` (4.68 GB). Se selecciono `qwen3.5:4b` como modelo por defecto del asistente y se desactivo el razonamiento (`OLLAMA_THINK=false`) porque, con un limite bajo de tokens, el contenido de respuesta puede quedar vacio.
+- **Hardware observado:** NVIDIA GeForce RTX 4060 (8 GB, CUDA 13.5) e Intel Core i9-14900K con 32 GB de RAM. El modelo 4B se carga en GPU (~2.5 GB).
+- **Prueba real:** pregunta sobre el area/perimetro de FX-01 respondida en ~7 s (274 tokens de salida, `num_predict=400`); prueba automatizada opt-in aprobada en 2.6 s con el modelo ya cargado.
+- **Dependencia:** `httpx` se promovio a dependencia de ejecucion (el proveedor Ollama lo usa directamente); `infrastructure/scripts/requirements.lock.txt` se actualizara si cambia la instalacion.
+- **Persistencia:** migracion `0003_chat_messages` aplicada a `data/arqai_dev.db`: tabla `chat_messages`.
+- **Privacidad:** el asistente solo recibe resumenes de analisis (no DXF completo); `include_analysis_context=false` permite desactivar el contexto; todo el trafico es local.
+- **Calidad:** 54 pruebas aprobadas y 1 prueba de integracion real opt-in (`ARQAI_TEST_OLLAMA=1`); `ruff check .` y `mypy .` sin errores.
+- **Pendiente:** interfaz web (Dia 10); validacion de las migraciones en PostgreSQL real; medicion de calidad con preguntas de referencia.
+
+## 9. Proximo registro
+
+Al iniciar el Dia 10 se registrara el frontend (Node/npm, Vite/React), las pruebas de aceptacion del prototipo CAD y la integracion visual del analisis y del asistente.

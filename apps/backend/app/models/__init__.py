@@ -3,6 +3,7 @@
 from app.core.database import Base
 from app.models.entities import (
     AuditEvent,
+    ChatMessage,
     FileVersion,
     Project,
     Report,
@@ -14,6 +15,7 @@ from app.models.entities import (
 __all__ = [
     "AuditEvent",
     "Base",
+    "ChatMessage",
     "FileVersion",
     "Project",
     "Report",

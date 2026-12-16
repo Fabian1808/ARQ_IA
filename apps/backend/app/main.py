@@ -13,6 +13,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import Base, create_db_engine, create_session_factory
 from app.core.handlers import register_exception_handlers
 from app.core.logging import configure_logging
+from app.services.ai import build_provider
 from app.services.storage import ProjectStorage
 
 logger = logging.getLogger(__name__)
@@ -57,6 +58,7 @@ def create_app(settings: Settings | None = None, *, init_db: bool = False) -> Fa
     application.state.engine = engine
     application.state.session_factory = session_factory
     application.state.storage = storage
+    application.state.ai_provider = build_provider(settings)
 
     application.add_middleware(
         CORSMiddleware,

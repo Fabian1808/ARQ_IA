@@ -38,9 +38,9 @@ Notas sobre fixtures:
 - Los dibujos en milimetros y metros son casos obligatorios del Master Plan §9.4.
 - Regeneracion: `.\.venv\Scripts\python.exe infrastructure/scripts/generate_dxf_fixtures.py`. Si una fixture cambia, deben actualizarse sus valores esperados en las pruebas y en esta tabla.
 
-## 3. Pruebas unitarias y de integracion implementadas (Fase 1, Dias 6-8)
+## 3. Pruebas unitarias y de integracion implementadas (Fase 1, Dias 6-9)
 
-Estado actual: 43 pruebas aprobadas (`pytest`), con 12 pruebas unitarias de geometria y 14 de integracion de analisis/reportes, ademas de las pruebas previas de API/almacenamiento.
+Estado actual: **54 pruebas aprobadas** (`pytest`), con 12 unitarias de geometria, 14 de integracion de analisis/reportes y 11 del asistente IA; ademas de las pruebas previas de API/almacenamiento y 1 prueba de integracion real con Ollama (opt-in).
 
 Cobertura funcional:
 
@@ -59,6 +59,31 @@ Cobertura funcional:
 - Exportacion CSV y Excel legibles con fuente, unidad y advertencias; descarga `json|csv|xlsx`.
 - Reporte con hash y version del archivo; opciones que desactivan exportaciones.
 - Errores 404/409/422 en tareas, reportes y formatos no soportados.
+
+### Asistente IA (Dia 9)
+
+Las pruebas deterministas usan un proveedor falso (`FakeProvider`), por lo que no requieren Ollama ni red:
+
+- El contexto enviado contiene el resumen verificado (archivo, hash, unidades, areas, advertencias, capas) y **no** contiene secciones crudas del DXF (`SECTION`, `HEADER`).
+- Seleccion automatica del ultimo analisis cuando no se indica `task_id`.
+- Contexto desde `report_id` y trazabilidad en la respuesta.
+- Historial: segunda pregunta incluye `system, user, assistant, user`; el endpoint de historial devuelve 2/4 mensajes en orden.
+- Persistencia en `chat_messages` y auditoria `assistant.chat`.
+- Proyecto sin analisis: el contexto indica que no hay datos y no se inventan areas.
+- `include_analysis_context=false` no incluye el archivo.
+- Fallo del proveedor: 503 `ai_unavailable`, auditoria `assistant.chat_failed` y sin mensajes persistidos.
+- Validaciones: mensaje vacio, `task_id`+`report_id` simultaneos, `history_limit` fuera de rango (422); tarea de otro proyecto (404).
+- `AI_ENABLED=false` devuelve 503; `/api/v1/ai/status` informa proveedor, modelo, disponibilidad y lista de modelos.
+
+Prueba de integracion real (opcional):
+
+```powershell
+$env:ARQAI_TEST_OLLAMA="1"
+pytest apps/backend/tests/test_assistant.py::test_real_ollama_answers_from_summary -q
+Remove-Item Env:ARQAI_TEST_OLLAMA
+```
+
+Requiere `ollama serve` y el modelo `OLLAMA_MODEL` descargado. Valida que la respuesta mencione el area calculada (20 m2) y que el proveedor sea `ollama`.
 
 ## 4. Ejecucion
 

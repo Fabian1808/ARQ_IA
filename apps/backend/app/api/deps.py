@@ -1,13 +1,14 @@
 """Dependencias FastAPI inyectables."""
 
 from collections.abc import Iterator
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.services.storage import ProjectStorage
+from packages.ai import ChatProvider
 
 
 def get_db(request: Request) -> Iterator[Session]:
@@ -27,6 +28,11 @@ def get_storage(request: Request) -> ProjectStorage:
     return request.app.state.storage
 
 
+def get_ai_provider(request: Request) -> ChatProvider:
+    return cast(ChatProvider, request.app.state.ai_provider)
+
+
 DbSession = Annotated[Session, Depends(get_db)]
 AppSettings = Annotated[Settings, Depends(get_app_settings)]
 Storage = Annotated[ProjectStorage, Depends(get_storage)]
+AIProviderDep = Annotated[ChatProvider, Depends(get_ai_provider)]
