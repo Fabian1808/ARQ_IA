@@ -34,6 +34,7 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | [`docs/decisions/0003-convenciones-motor-geometrico.md`](decisions/0003-convenciones-motor-geometrico.md) | Bulge, shoelace, tolerancias, duplicados y unidades |
 | [`docs/decisions/0004-asistente-ia-local-resumenes.md`](decisions/0004-asistente-ia-local-resumenes.md) | Chat con Ollama y contexto verificado |
 | [`docs/decisions/0005-interfaz-web-react-vite.md`](decisions/0005-interfaz-web-react-vite.md) | Stack, despliegue y pruebas de la UI |
+| [`docs/decisions/0006-acceso-local-seguro-y-robustez.md`](decisions/0006-acceso-local-seguro-y-robustez.md) | Acceso local, token opcional, observabilidad y limites |
 
 ### API y datos
 
@@ -60,6 +61,7 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | --- | --- |
 | [`CHANGELOG.md`](../CHANGELOG.md) | Historial de cambios por dia/fase |
 | [`docs/audit/2026-12-15-product-and-engineering-audit.md`](audit/2026-12-15-product-and-engineering-audit.md) | Auditoria, riesgos, deuda tecnica y hoja de ruta priorizada |
+| [`docs/audit/2026-12-16-robustness-pass.md`](audit/2026-12-16-robustness-pass.md) | Avance 2026-12-16: hallazgos cerrados, verificacion y pendientes |
 | [`docs/user/`](user/) | Reservado para guia de usuario final (pendiente) |
 
 ## 3. Estructura del repositorio

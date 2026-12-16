@@ -4,6 +4,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y corregido (2026-12-16 - Robustez operativa, acceso local y experiencia)
+
+- **Acceso local seguro por defecto:** middleware que solo acepta clientes loopback (`127.0.0.1`/`::1`) salvo `ALLOW_REMOTE=true`; token opcional por `API_TOKEN` con cabeceras `X-API-Token` o `Authorization: Bearer` (comparacion en tiempo constante), exento en `/api/v1/health*`.
+- **Observabilidad y salud real:** `X-Request-ID` en todas las respuestas, `request_id` en el sobre de error, logs de acceso con duracion y `GET /api/v1/health/live` y `GET /api/v1/health/ready` (comprueba base de datos y escritura en almacenamiento, devuelve 503 si algo falla).
+- **Recuperacion de tareas:** al arrancar, las tareas `pending`/`running` dejadas por un reinicio se marcan como `failed` (`interrupted`) y se audita `task.interrupted`.
+- **Limites que evitan bloqueos:** el chequeo de autointerseccion omite el costo O(n^2) por encima de `ANALYSIS_MAX_SELF_INTERSECTION_EDGES` y el de superposiciones por encima de `ANALYSIS_MAX_OVERLAP_CONTOURS`/`ANALYSIS_MAX_OVERLAP_EDGES`; en ambos casos se mantienen las areas individuales y se emite una advertencia explicita (`self_intersection_check_skipped`, `overlap_check_skipped`). La linealizacion de contornos se calcula una sola vez por contorno.
+- **Fallo de reportes sin archivos huerfanos:** si el analisis falla durante la generacion, se eliminan los reportes parciales y se revierte la transaccion.
+- **Asistente IA mas robusto:** semaforo configurable (`AI_MAX_CONCURRENT_REQUESTS`) con espera acotada (`AI_QUEUE_TIMEOUT_SECONDS`) y respuesta 503 `ai_busy`; se acepta `AI_PROVIDER=ollama` como alias de `local`.
+- **Validacion DXF por streaming:** la comprobacion inicial de contenido lee solo una cabecera acotada en lugar de cargar el archivo completo en memoria.
+- **Interfaz web:** el chat restaura el historial por proyecto desde el backend y ofrece "Nueva conversacion"; pestanas accesibles con `aria-controls`, foco y flechas/Home/End; `ErrorBoundary` con recarga y copia de diagnostico para evitar pantallas en blanco.
+- **Integracion continua:** workflow `.github/workflows/ci.yml` con pytest, Ruff y mypy en Python 3.13 y typecheck, Vitest y build en Node 22.
+- **Pruebas:** 71 pruebas backend aprobadas (+1 opt-in de Ollama omitida) y 14 frontend aprobadas; se agregaron pruebas de acceso remoto/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor y `ErrorBoundary`/historial de chat/navegacion de pestanas.
+- **Documentacion:** ADR-0006, informe de avance `docs/audit/2026-12-16-robustness-pass.md`, actualizacion de `API.md`, `ARCHITECTURE.md`, `FRONTEND.md`, `ENVIRONMENT.md`, `TEST_PLAN.md`, `INDEX.md`, `AGENTS.md` y `README.md`.
+
 ### Añadido (2026-12-15 - Herramientas de desarrollo, skills y auditoria)
 
 - Skills del proyecto en `.opencode/skills/`: `arqai-project` (flujo, mapa y checklist), `arqai-dxf-geometry` (unidades, geometria, fixtures y reportes) y `arqai-frontend` (UI, API y pruebas).

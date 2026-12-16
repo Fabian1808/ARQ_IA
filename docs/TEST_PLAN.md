@@ -38,9 +38,9 @@ Notas sobre fixtures:
 - Los dibujos en milimetros y metros son casos obligatorios del Master Plan §9.4.
 - Regeneracion: `.\.venv\Scripts\python.exe infrastructure/scripts/generate_dxf_fixtures.py`. Si una fixture cambia, deben actualizarse sus valores esperados en las pruebas y en esta tabla.
 
-## 3. Pruebas unitarias y de integracion implementadas (Fase 1, Dias 6-10)
+## 3. Pruebas unitarias y de integracion implementadas (Fase 1, Dias 6-10 + refuerzo 2026-12-16)
 
-Estado actual: **56 pruebas backend aprobadas** (`pytest`) y **10 pruebas frontend** (`Vitest`). El backend incluye 12 unitarias de geometria, 16 de integracion de analisis/reportes (incluidos los listados por proyecto) y 11 del asistente IA, ademas de las pruebas previas de API/almacenamiento y 1 prueba de integracion real con Ollama (opt-in).
+Estado actual: **71 pruebas backend aprobadas** (`pytest`, mas 1 de integracion real con Ollama omitida por defecto) y **14 pruebas frontend** (`Vitest`). El backend incluye pruebas de geometria, integracion de analisis/reportes, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis y alias de proveedor. El frontend suma pruebas de historial de chat, navegacion de pestanas y `ErrorBoundary`.
 
 Cobertura funcional:
 
@@ -60,6 +60,11 @@ Cobertura funcional:
 - Reporte con hash y version del archivo; opciones que desactivan exportaciones.
 - Errores 404/409/422 en tareas, reportes y formatos no soportados.
 - Listados `GET /projects/{id}/tasks` y `GET /projects/{id}/reports` con paginacion, alcance por proyecto y 404 si el proyecto no existe.
+- Limites de geometria: el chequeo de autointerseccion y el de superposiciones se omiten por encima de los umbrales configurados y emiten `self_intersection_check_skipped` / `overlap_check_skipped` conservando las areas individuales.
+- Acceso local: clientes remotos bloqueados con 403 `remote_not_allowed` por defecto; `ALLOW_REMOTE=true` los permite; `API_TOKEN` exige `X-API-Token` o `Authorization: Bearer` en `/api/v1` (salvo salud) y compara en tiempo constante.
+- Observabilidad: `X-Request-ID` propagado/eco en cabecera y en el sobre de error; `GET /health/ready` devuelve 200 con DB y storage operativos y 503 cuando la base de datos no se puede abrir; `/health/live` responde siempre.
+- Recuperacion: `recover_interrupted_tasks` marca tareas `pending`/`running` como `failed` con error `interrupted`, cierra `task_runs` y audita `task.interrupted`.
+- Asistente: el alias `AI_PROVIDER=ollama` es aceptado y el semaforo devuelve 503 `ai_busy` (con auditoria `assistant.chat_busy`) cuando todas las ranuras estan ocupadas.
 
 ### Asistente IA (Dia 9)
 
@@ -95,6 +100,8 @@ Las pruebas usan `fetch` falso, por lo que son deterministas y no requieren back
 - Carga simulada de DXF, analisis automatico, visualizacion de 20 m²/18 m, advertencia, inventario y enlaces de descarga JSON/CSV/XLSX.
 - Chat con contexto de tarea (`task_id`), respuesta, metadatos del contexto enviado y ausencia de `report_id`.
 - Error 503 del asistente con aviso accionable sobre `ollama serve`.
+- Restauracion del historial desde el backend, boton "Nueva conversacion" y navegacion de pestanas con flechas/Home/End.
+- `ErrorBoundary`: render de respaldo, detalle tecnico y copia de diagnostico al portapapeles.
 - Formato local de numeros, areas, longitudes, bytes, unidades y hashes.
 
 ## 4. Ejecucion

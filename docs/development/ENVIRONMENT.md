@@ -89,6 +89,15 @@ Las integraciones con AutoCAD, Revit y SketchUp quedan condicionadas a contar co
 - **Accesibilidad:** formularios etiquetados, tablist con `aria-selected`, avisos `alert/status`, diseno responsive y mensajes textuales ademas del color.
 - **Pendiente:** autenticacion multiusuario, visor grafico de DXF, restauracion del hilo de chat al recargar, validacion de migraciones en PostgreSQL real y pruebas de regresion con planos reales anonimizados.
 
-## 10. Proximo registro
+## 10. Refuerzo de robustez y acceso local (2026-12-16)
+
+- **Entorno de verificacion:** `.venv` con Python 3.13.14, Node.js v26.15.0 portatil y npm 11.21.3; PostgreSQL y Ollama no se usaron en esta pasada (la prueba real de Ollama sigue siendo opt-in).
+- **Nuevas variables en `.env.example`:** `ALLOW_REMOTE=false`, `API_TOKEN=`, `AI_MAX_CONCURRENT_REQUESTS=1`, `AI_QUEUE_TIMEOUT_SECONDS=3`, `ANALYSIS_MAX_SELF_INTERSECTION_EDGES=2000`, `ANALYSIS_MAX_OVERLAP_CONTOURS=300` y `ANALYSIS_MAX_OVERLAP_EDGES=20000`.
+- **Backend:** bloqueo de clientes no loopback (403 `remote_not_allowed`), token opcional (401 `unauthorized`), `X-Request-ID` y `request_id` en errores, `GET /health/live` y `GET /health/ready` con comprobacion de base de datos y almacenamiento, recuperacion de tareas interrumpidas al iniciar, semaforo de chat con `ai_busy`, limites de geometria con advertencias explicitas, alias `AI_PROVIDER=ollama`, validacion DXF por cabecera acotada y limpieza de reportes parciales.
+- **Frontend:** restauracion del historial de chat por proyecto, boton "Nueva conversacion", pestanas ARIA con navegacion por teclado y `ErrorBoundary` con copia de diagnostico.
+- **Calidad:** 71 pruebas backend aprobadas y 1 opt-in de Ollama omitida; 14 pruebas frontend aprobadas; `ruff`, `mypy`, `tsc`, Vitest y build de Vite en verde. Workflow `.github/workflows/ci.yml` creado para ejecutar la misma verificacion en GitHub Actions.
+- **Pendiente:** analisis DXF asincrono con polling, scripts de backup/restore, paginacion incremental de actividad, E2E automatizado, PostgreSQL en CI y visor geometrico.
+
+## 11. Proximo registro
 
 Al iniciar la Fase 2 se registraran los planos DXF reales anonimizados, la ampliacion de la regresion geometrica, el visor de geometria y las pruebas de aceptacion con usuarios. Tambien se revisara la conveniencia de instalar PostgreSQL nativo.

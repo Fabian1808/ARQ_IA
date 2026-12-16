@@ -1,6 +1,6 @@
 # ARQ-AI - Arquitectura tecnica (borrador inicial)
 
-**Version:** 0.3 (Fase 1, Dia 10)\
+**Version:** 0.4 (Fase 1, Dia 10 + refuerzo de robustez 2026-12-16)\
 **Referencia:** `ARQ-AI_MASTER_PLAN.md` Parte II, Parte III, Parte VII y Parte VIII.
 
 ## 1. Vision general
@@ -28,6 +28,8 @@ DATA LAYER (PostgreSQL + pgvector, almacenamiento de archivos, audit logs)
 - Archivos binarios fuera de la base de datos; la base guarda metadatos, hashes y rutas relativas confinadas al directorio del proyecto.
 - Modelos de IA intercambiables mediante interfaz comun; Ollama local por defecto.
 - Escrituras siempre sobre copia de trabajo con previsualizacion y aprobacion (modos read-only, propuesta y ejecucion autorizada).
+- Acceso local seguro por defecto (solo loopback), exposicion remota explicita y token opcional (ADR-0006).
+- Operacion observable: request ID por peticion, readiness real, recuperacion de tareas interrumpidas y limites de costo geometrico con advertencias (ADR-0006).
 
 ## 3. Estructura de codigo prevista
 
@@ -85,11 +87,20 @@ Los contratos definitivos se implementaran con Pydantic y JSON Schema en la Fase
 - Consume solo la API `/api/v1`; en desarrollo apunta a `127.0.0.1:8000` y en build usa rutas relativas al mismo origen.
 - FastAPI monta `apps/frontend/dist` en `/app/` cuando existe; `/` redirige alli. Vite sirve en `127.0.0.1:5173` durante el desarrollo.
 - Flujos: proyectos, carga/analisis DXF, inventario y areas, reportes descargables y chat con contexto verificado.
-- La UI no lee archivos ni llama a Ollama directamente; no guarda estado de negocio en el navegador. Los endpoints de listado de tareas y reportes permiten reconstruir la actividad del proyecto.
+- La UI no lee archivos ni llama a Ollama directamente; no guarda estado de negocio en el navegador salvo el `conversation_id` activo por proyecto para restaurar el hilo del chat. Los endpoints de listado de tareas y reportes permiten reconstruir la actividad del proyecto.
 
-## 8. Pendientes de definicion (fases siguientes)
+## 8. Robustez operativa (2026-12-16, ADR-0006)
 
-- Cola de trabajos en proceso frente a dependencia externa (el analisis DXF actual es sincrono).
+- **Estructura:** `app/core/security.py` centraliza la comprobacion de loopback, lectura de token y comparacion en tiempo constante; `app/main.py` aplica el middleware de acceso, request ID y logging; `app/core/handlers.py` agrega `request_id` al sobre de error.
+- **Salud:** `/api/v1/health/live` responde sin dependencias y `/api/v1/health/ready` comprueba base de datos y escritura en almacenamiento (503 si falla).
+- **Limites de geometria:** `packages/geometry` acepta `max_self_intersection_edges`; el servicio de analisis aplica `ANALYSIS_MAX_SELF_INTERSECTION_EDGES`, `ANALYSIS_MAX_OVERLAP_CONTOURS` y `ANALYSIS_MAX_OVERLAP_EDGES`. Al superar un limite no se bloquea el analisis: se conserva el resultado parcial y se emite una advertencia con el detalle.
+- **Asistente:** semaforo en `app.state.chat_semaphore` para limitar llamadas concurrentes al modelo (`AI_MAX_CONCURRENT_REQUESTS`, `AI_QUEUE_TIMEOUT_SECONDS`).
+- **Tareas:** `recover_interrupted_tasks` se ejecuta en el arranque y marca como fallidas las tareas que quedaron `pending`/`running` tras un reinicio, con auditoria `task.interrupted`.
+- **Frontend:** `ErrorBoundary` evita pantallas en blanco; el chat restaura historial por proyecto; las pestanas cumplen el patron ARIA con navegacion por flechas/Home/End.
+
+## 9. Pendientes de definicion (fases siguientes)
+
+- Cola de trabajos en proceso frente a dependencia externa (el analisis DXF actual es sincrono; el frontend espera la respuesta con timeout de 180 s).
 - Contratos definitivos de cada agente y herramienta para Revit/SketchUp/MEP y RAG.
 - Autenticacion multiusuario, visor grafico de DXF y edicion controlada con aprobacion.
-- Restauracion del hilo de conversacion en la interfaz (el backend ya expone historial).
+- Respaldos y restauracion automatizados (`backup`/`restore`), paginacion incremental de actividad y E2E automatizado.

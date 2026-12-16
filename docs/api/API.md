@@ -12,7 +12,8 @@
 - Todas las peticiones y respuestas usan JSON UTF-8, salvo la carga de archivos (`multipart/form-data`).
 - Identificadores UUID v4.
 - Fechas en UTC con sufijo `Z` en las respuestas.
-- Autenticacion: no habilitada en la version local de un solo usuario (actor `local_user`). La separacion logica de permisos se mantiene para futuras ampliaciones.
+- **Acceso local:** por defecto solo se aceptan clientes loopback (`127.0.0.1` / `::1`). Para aceptar otros equipos defina `ALLOW_REMOTE=true`; si ademas define `API_TOKEN`, las peticiones a `/api/v1` (salvo `/api/v1/health*`) deben enviar `X-API-Token: <token>` o `Authorization: Bearer <token>`. Sin token configurado no se exige autenticacion (uso local de un solo usuario).
+- **Trazabilidad:** todas las respuestas incluyen la cabecera `X-Request-ID` (se reutiliza la enviada por el cliente o se genera un UUID); el sobre de error incluye `request_id` y los logs registran metodo, ruta, estado, duracion y host del cliente.
 - Formato de error consistente en todos los endpoints:
 
 ```json
@@ -20,24 +21,47 @@
   "error": {
     "code": "not_found",
     "message": "Proyecto no encontrado",
-    "details": {"project_id": "..."}
+    "details": {"project_id": "..."},
+    "request_id": "uuid"
   }
 }
 ```
 
-Codigos de error usados: `validation_error` (422), `not_found` (404), `unsupported_media_type` (415), `payload_too_large` (413), `invalid_input` (422), `invalid_path` (400), `service_unavailable` (503), `ai_unavailable` (503), `internal_error` (500), `http_error` (otros).
+Codigos de error usados: `validation_error` (422), `not_found` (404), `unsupported_media_type` (415), `payload_too_large` (413), `invalid_input` (422), `invalid_path` (400), `service_unavailable` (503), `ai_unavailable` (503; detalle `ai_busy` si el modelo esta ocupado), `remote_not_allowed` (403), `unauthorized` (401), `internal_error` (500), `http_error` (otros).
 
 ## 2. Endpoints implementados
 
 ### GET `/api/v1/health`
 
-Estado del servicio.
+Estado basico del servicio (no toca base de datos ni disco).
 
 Respuesta 200:
 
 ```json
 {"status": "ok", "app": "ARQ-AI", "version": "0.0.0", "environment": "development"}
 ```
+
+### GET `/api/v1/health/live`
+
+Sonda de vida: mismo contrato que `/health`; confirma que el proceso responde.
+
+### GET `/api/v1/health/ready`
+
+Sonda de disponibilidad: prueba una conexion `SELECT 1` contra la base de datos y la escritura de un archivo temporal en `storage_root`.
+
+Respuesta 200 cuando todo esta listo:
+
+```json
+{"status": "ready", "checks": {"database": "ok", "storage": "ok"}}
+```
+
+Respuesta 503 cuando algo falla (no detiene la API):
+
+```json
+{"status": "not_ready", "checks": {"database": "error", "storage": "ok"}}
+```
+
+Los endpoints bajo `/api/v1/health` estan exentos de `API_TOKEN` para permitir sondas locales. Deben configurarse en `127.0.0.1` y quedar detras de un proxy si se expone la red.
 
 ### POST `/api/v1/projects`
 
@@ -206,8 +230,10 @@ Notas:
 - `area`/`perimeter` se expresan en **unidades del dibujo**; `area_m2`/`perimeter_m` solo se rellenan si las unidades son conocidas. Si `$INSUNITS` es 0 o desconocido se emite la advertencia `units_unknown` y las conversiones quedan en `null`.
 - Las polilineas abiertas no tienen area ni perimetro de contorno; se informa su longitud como dato auxiliar y la advertencia `open_polyline`.
 - Las advertencias incluyen `code`, `message`, `severity`, `entity_handle`, `layer` y `details`.
+- Limites de costo: si una polilinea supera `ANALYSIS_MAX_SELF_INTERSECTION_EDGES` (2000 por defecto) no se ejecuta el chequeo O(n^2) y se emite `self_intersection_check_skipped`; si el proyecto supera `ANALYSIS_MAX_OVERLAP_CONTOURS` (300) o `ANALYSIS_MAX_OVERLAP_EDGES` (20000) no se comparan superposiciones y se emite `overlap_check_skipped`. Las areas individuales se conservan, pero el resultado advierte que esa verificacion no se realizo.
+- Si el analisis falla antes de completar los reportes, los archivos parciales se eliminan y la tarea queda `failed`.
 
-Cada advertencia usa uno de estos codigos: `open_polyline`, `self_intersection`, `invalid_contour`, `units_unknown`, `duplicate_entities`, `overlapping_contours`, `text_out_of_bounds`, `no_polylines`.
+Cada advertencia usa uno de estos codigos: `open_polyline`, `self_intersection`, `self_intersection_check_skipped`, `invalid_contour`, `units_unknown`, `duplicate_entities`, `overlapping_contours`, `overlap_check_skipped`, `text_out_of_bounds`, `no_polylines`.
 
 ### GET `/api/v1/tasks/{task_id}`
 
@@ -346,6 +372,8 @@ Errores:
 
 - 503 `ai_unavailable` si Ollama no responde, el modelo no esta instalado, el asistente esta deshabilitado (`AI_ENABLED=false`) o el proveedor no es local.
 - El detalle incluye `code`, `reason`, `provider` y `model` para diagnostico local.
+- Concurrencia: se permite `AI_MAX_CONCURRENT_REQUESTS` consultas simultaneas (1 por defecto); si todas estan ocupadas se espera hasta `AI_QUEUE_TIMEOUT_SECONDS` (3 s por defecto) y luego se devuelve 503 con `details.code = "ai_busy"`, `max_concurrent` y una indicacion para reintentar. Se audita `assistant.chat_busy`.
+- `AI_PROVIDER=ollama` se acepta como alias de `local`; cualquier otro proveedor requiere `ENABLE_EXTERNAL_AI=true` y sigue rechazandose como no implementado.
 
 ### GET `/api/v1/projects/{project_id}/chat/history`
 
@@ -386,4 +414,6 @@ Estado del proveedor sin lanzar error si Ollama esta apagado:
 ## 4. Interfaz web y endpoints previstos
 
 - `GET /app/` sirve la interfaz compilada (si existe `apps/frontend/dist`); `/` redirige alli. En desarrollo se usa Vite en `http://127.0.0.1:5173/` con CORS habilitado para ese origen.
+- Al seleccionar un proyecto la interfaz restaura la ultima conversacion del asistente desde `GET /projects/{id}/chat/history` y guarda el `conversation_id` en `localStorage`; "Nueva conversacion" inicia un hilo limpio.
+- La interfaz esta pensada para uso local y no envia `API_TOKEN`; si expone la API en red, los clientes deben autenticarse con la cabecera correspondiente.
 - Endpoints de Revit/SketchUp/MEP y RAG (fases posteriores).

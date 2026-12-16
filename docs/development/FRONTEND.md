@@ -1,8 +1,8 @@
-# ARQ-AI - Interfaz web (Dia 10)
+# ARQ-AI - Interfaz web (Dia 10 + refuerzo 2026-12-16)
 
-**Version:** 0.1 · **Fecha:** 2026-12-15\
+**Version:** 0.2 · **Fecha:** 2026-12-16\
 **Stack:** React 19 + TypeScript 5.9 + Vite 8\
-**Pruebas:** Vitest 5 + jsdom + Testing Library
+**Pruebas:** Vitest 5 + jsdom + Testing Library (14 pruebas)
 
 ## 1. Proposito
 
@@ -31,11 +31,13 @@ apps/frontend/
       ChatPanel.tsx
       AiStatusBadge.tsx
       Notice.tsx
+      ErrorBoundary.tsx  Captura errores de render y copia diagnostico
     test/
       setup.ts          jest-dom + limpieza
       mockApi.ts        fetch falso por metodo y ruta
       fixtures.ts       Proyecto, archivo, analisis, reporte y chat
       App.test.tsx
+      ErrorBoundary.test.tsx
       format.test.ts
 ```
 
@@ -46,7 +48,7 @@ cd apps/frontend
 npm install
 npm run dev        # http://127.0.0.1:5173/
 npm run typecheck  # tsc --noEmit
-npm test           # Vitest, 10 pruebas
+npm test           # Vitest, 14 pruebas
 npm run build      # typecheck + build en dist/
 npm run preview    # vista previa del build
 ```
@@ -78,15 +80,16 @@ FastAPI monta `apps/frontend/dist` en `/app/` y redirige `/` a `/app/`. El build
 2. **Carga DXF:** validacion de extension en cliente y servidor; se muestra tamano, version y SHA-256. Tras cargar, se ejecuta el analisis automaticamente.
 3. **Analisis:** resumen (polilineas, validas, abiertas, invalidas, advertencias, entidades, capas, textos), fuente, unidades `$INSUNITS`, version DXF, tolerancia, tabla de areas/perimetros en unidades del dibujo y en m²/m cuando se conocen, advertencias e inventario. El inventario de capas incluye las capas usadas por entidades aunque falten en la tabla `LAYER` del DXF; se marcan como "capa implicita" para distinguirlas de las definidas.
 4. **Reportes:** descarga directa JSON/CSV/XLSX desde el resultado y listado paginado del proyecto.
-5. **Asistente:** contexto automatico (ultimo analisis), tarea o reporte; opcion de desactivar el contexto; conversacion con `conversation_id`; respuesta con proveedor, modelo, duracion, tokens y detalle del contexto enviado. Si Ollama no esta disponible, se muestra un aviso accionable y el error 503 del backend.
+5. **Asistente:** contexto automatico (ultimo analisis), tarea o reporte; opcion de desactivar el contexto; conversacion con `conversation_id`; restauracion del historial por proyecto desde el backend y boton "Nueva conversacion"; respuesta con proveedor, modelo, duracion, tokens y detalle del contexto enviado. Si Ollama no esta disponible o el semaforo de concurrencia devuelve `ai_busy`, se muestra un aviso accionable y el error 503 del backend.
+6. **Resiliencia:** `ErrorBoundary` envuelve la aplicacion; ante un error de render muestra un mensaje, permite recargar y copiar un diagnostico (fecha, URL, navegador, error y pila) sin dejar la pantalla en blanco.
 
 ## 6. Privacidad y limites
 
 - El frontend **no envia el archivo DXF al modelo**; el backend construye un resumen acotado. La interfaz muestra cuantos caracteres se enviaron y si hubo truncamiento.
 - El contexto de analisis puede desactivarse; en ese caso solo se comparte nombre/descripcion del proyecto y la pregunta.
-- No hay autenticacion: es una aplicacion local de un solo usuario. No debe exponerse a una red no confiable.
+- No hay autenticacion en la interfaz: es una aplicacion local de un solo usuario. El backend bloquea clientes no loopback salvo `ALLOW_REMOTE=true`; si expone la API en red, use `API_TOKEN` en los clientes (la UI integrada esta pensada para uso local).
 - No hay visor grafico de geometria ni edicion; el alcance del Dia 10 es verificar datos y reportes.
-- Las conversaciones se guardan en el backend, pero la interfaz inicia un hilo nuevo al recargar. El endpoint de historial ya existe para una fase posterior.
+- El `conversation_id` activo se guarda en `localStorage` por proyecto y el historial se recarga desde `GET /projects/{id}/chat/history`; "Nueva conversacion" limpia el hilo en pantalla.
 - Las respuestas del modelo se muestran como texto plano (el prompt prohibe Markdown y tablas) y no se ejecutan.
 
 ## 7. Pruebas
@@ -103,13 +106,17 @@ Cobertura funcional:
 - Carga de un DXF simulado, analisis automatico, visualizacion de 20 m²/18 m, advertencia y enlace XLSX; pestana de reportes con enlace CSV.
 - Chat con contexto de tarea (`task_id`), historial local y metadatos del contexto.
 - Error 503 del asistente con mensaje que indica `ollama serve`.
+- Restauracion del historial del asistente desde el backend y reinicio con "Nueva conversacion".
+- Navegacion de pestanas con teclado (flechas/Home/End) y atributos ARIA.
+- `ErrorBoundary`: mensaje de respaldo y copia de diagnostico al portapapeles.
 - Formato de numeros, areas, longitudes, bytes, unidades y hashes.
 
 La validacion manual con backend real y Ollama se registro en `docs/development/ENVIRONMENT.md`.
 
 ## 8. Accesibilidad y usabilidad
 
-- Etiquetas asociadas en formularios, `aria-label` en cargas y chat, `role="tablist"`/`tab` con `aria-selected`, avisos con `role="alert"` o `status`.
+- Etiquetas asociadas en formularios, `aria-label` en cargas y chat, `role="tablist"`/`tab` con `aria-selected`, `aria-controls` y navegacion por flechas/Home/End; avisos con `role="alert"` o `status`.
 - Navegacion por teclado en formularios y botones; mensajes de error textuales ademas del color.
 - Diseno responsive: panel lateral en escritorio y columna unica en pantallas menores.
 - Textos en espanol y montos/unidades con formato local.
+- Fallback de error (`ErrorBoundary`) con recarga y diagnostico copiable.
