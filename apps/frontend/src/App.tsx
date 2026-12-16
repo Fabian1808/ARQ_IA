@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 import { api, describeApiError, DOCS_URL } from "./api";
 import { AiStatusBadge } from "./components/AiStatusBadge";
@@ -19,6 +19,7 @@ import type {
 } from "./types";
 
 type TabId = "workspace" | "reports" | "assistant";
+const TAB_IDS: TabId[] = ["workspace", "reports", "assistant"];
 
 interface AppNotice {
   kind: NoticeKind;
@@ -241,6 +242,27 @@ export function App() {
     await refreshActivity(selectedProjectId);
   };
 
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const currentIndex = TAB_IDS.indexOf(tab);
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") {
+      nextIndex = (currentIndex + 1) % TAB_IDS.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (currentIndex - 1 + TAB_IDS.length) % TAB_IDS.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = TAB_IDS.length - 1;
+    }
+    if (nextIndex === null) {
+      return;
+    }
+    event.preventDefault();
+    const nextTab = TAB_IDS[nextIndex];
+    setTab(nextTab);
+    document.getElementById(`tab-${nextTab}`)?.focus();
+  };
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -327,33 +349,45 @@ export function App() {
                 <button
                   type="button"
                   role="tab"
+                  id="tab-workspace"
+                  aria-controls="panel-workspace"
                   aria-selected={tab === "workspace"}
+                  tabIndex={tab === "workspace" ? 0 : -1}
                   className={`tab${tab === "workspace" ? " tab--active" : ""}`}
                   onClick={() => setTab("workspace")}
+                  onKeyDown={handleTabKeyDown}
                 >
                   Archivos y analisis
                 </button>
                 <button
                   type="button"
                   role="tab"
+                  id="tab-reports"
+                  aria-controls="panel-reports"
                   aria-selected={tab === "reports"}
+                  tabIndex={tab === "reports" ? 0 : -1}
                   className={`tab${tab === "reports" ? " tab--active" : ""}`}
                   onClick={() => setTab("reports")}
+                  onKeyDown={handleTabKeyDown}
                 >
                   Reportes <span className="tab__count">{reports.length}</span>
                 </button>
                 <button
                   type="button"
                   role="tab"
+                  id="tab-assistant"
+                  aria-controls="panel-assistant"
                   aria-selected={tab === "assistant"}
+                  tabIndex={tab === "assistant" ? 0 : -1}
                   className={`tab${tab === "assistant" ? " tab--active" : ""}`}
                   onClick={() => setTab("assistant")}
+                  onKeyDown={handleTabKeyDown}
                 >
                   Asistente
                 </button>
               </nav>
 
-              <div role="tabpanel">
+              <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
                 {tab === "workspace" ? (
                   <FileWorkspace
                     files={files}

@@ -1,9 +1,47 @@
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 
 import { api, describeApiError } from "../api";
 import { formatDate, formatNumber, plural, statusLabel, unitSymbol } from "../format";
-import type { AIStatus, ChatReply, Project, Report, TaskListItem } from "../types";
+import type { AIStatus, ChatHistoryItem, ChatReply, Project, Report, TaskListItem } from "../types";
 import { Notice } from "./Notice";
+
+const CHAT_STORAGE_PREFIX = "arqai:chat:";
+const NEW_CONVERSATION = "__new__";
+
+function storageKey(projectId: string): string {
+  return `${CHAT_STORAGE_PREFIX}${projectId}`;
+}
+
+function readStoredConversation(projectId: string): string | null {
+  try {
+    return window.localStorage.getItem(storageKey(projectId));
+  } catch {
+    return null;
+  }
+}
+
+function storeConversation(projectId: string, value: string): void {
+  try {
+    window.localStorage.setItem(storageKey(projectId), value);
+  } catch {
+    // El almacenamiento local es opcional; la conversacion sigue en el backend.
+  }
+}
+
+function historyToUiMessages(items: ChatHistoryItem[]): UiMessage[] {
+  const messages: UiMessage[] = [];
+  for (const item of items) {
+    if (item.role !== "user" && item.role !== "assistant") {
+      continue;
+    }
+    messages.push({
+      id: `hist-${item.id}`,
+      role: item.role,
+      content: item.content,
+    });
+  }
+  return messages;
+}
 
 interface ChatPanelProps {
   project: Project;
@@ -46,6 +84,53 @@ export function ChatPanel({
   const [includeContext, setIncludeContext] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadHistory = async () => {
+      const stored = readStoredConversation(project.id);
+      if (stored === NEW_CONVERSATION) {
+        return;
+      }
+      try {
+        const history = await api.chatHistory(project.id, stored ?? undefined);
+        if (!active) {
+          return;
+        }
+        let items = history.items;
+        let activeConversation = stored ?? null;
+        if (!stored) {
+          const latest = [...items].reverse().find((item) => item.conversation_id);
+          if (latest) {
+            activeConversation = latest.conversation_id;
+            items = items.filter((item) => item.conversation_id === activeConversation);
+          }
+        }
+        const restored = historyToUiMessages(items);
+        if (activeConversation) {
+          setConversationId(activeConversation);
+          storeConversation(project.id, activeConversation);
+        }
+        if (restored.length > 0) {
+          setMessages((current) => (current.length === 0 ? restored : current));
+        }
+      } catch {
+        // El historial es opcional: si falla, el chat sigue operativo en blanco.
+      }
+    };
+    void loadHistory();
+    return () => {
+      active = false;
+    };
+  }, [project.id]);
+
+  const startNewConversation = () => {
+    setMessages([]);
+    setConversationId(undefined);
+    setError(null);
+    setInput("");
+    storeConversation(project.id, NEW_CONVERSATION);
+  };
 
   const aiBlocked = Boolean(
     aiStatus && (!aiStatus.enabled || !aiStatus.available || !aiStatus.model_available),
@@ -105,6 +190,7 @@ export function ChatPanel({
     try {
       const reply = await api.chat(project.id, payload);
       setConversationId(reply.conversation_id);
+      storeConversation(project.id, reply.conversation_id);
       setMessages((current) => [
         ...current,
         { id: nextMessageId(), role: "assistant", content: reply.reply, reply },
@@ -141,11 +227,21 @@ export function ChatPanel({
               ejecuta comandos ni modifica archivos.
             </p>
           </div>
-          {aiStatus ? (
-            <span className={`pill pill--${aiBlocked ? "warning" : "ok"}`}>
-              {aiStatus.model}
-            </span>
-          ) : null}
+          <div className="chat__head-actions">
+            {aiStatus ? (
+              <span className={`pill pill--${aiBlocked ? "warning" : "ok"}`}>
+                {aiStatus.model}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={startNewConversation}
+              disabled={busy || messages.length === 0}
+            >
+              Nueva conversacion
+            </button>
+          </div>
         </div>
 
         <div className="chat__options">

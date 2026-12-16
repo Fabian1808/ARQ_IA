@@ -49,6 +49,7 @@ function projectHandlers(
 
 beforeEach(() => {
   vi.unstubAllGlobals();
+  window.localStorage.clear();
 });
 
 describe("App", () => {
@@ -261,5 +262,79 @@ describe("App", () => {
       screen.getAllByText(/El asistente IA no pudo responder/).length,
     ).toBeGreaterThan(0);
     expect(screen.getByText(/ollama serve/)).toBeInTheDocument();
+  });
+
+  it("recupera el historial del asistente guardado en el backend", async () => {
+    const user = userEvent.setup();
+    installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [makeProject()], total: 1, limit: 50, offset: 0 },
+      }),
+      ...projectHandlers("p1", { tasks: [makeTask()] }),
+      "GET /projects/p1/chat/history": () => ({
+        body: {
+          items: [
+            {
+              id: "h1",
+              conversation_id: "c1",
+              role: "user",
+              content: "Pregunta previa",
+              provider: null,
+              model: null,
+              created_at: "2026-12-15T10:00:00Z",
+            },
+            {
+              id: "h2",
+              conversation_id: "c1",
+              role: "assistant",
+              content: "Respuesta previa",
+              provider: "local",
+              model: "qwen3.5:4b",
+              created_at: "2026-12-15T10:00:05Z",
+            },
+          ],
+          total: 2,
+          limit: 100,
+          conversation_id: null,
+        },
+      }),
+    });
+
+    render(<App />);
+    await screen.findAllByText("Vivienda unifamiliar");
+    await user.click(screen.getByRole("tab", { name: /Asistente/ }));
+
+    expect(await screen.findByText("Pregunta previa")).toBeInTheDocument();
+    expect(screen.getByText("Respuesta previa")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Nueva conversacion" }));
+    expect(screen.queryByText("Pregunta previa")).not.toBeInTheDocument();
+  });
+
+  it("permite navegar entre pestanas con el teclado", async () => {
+    installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [makeProject()], total: 1, limit: 50, offset: 0 },
+      }),
+      ...projectHandlers("p1", { tasks: [makeTask()] }),
+    });
+
+    render(<App />);
+    const workspaceTab = await screen.findByRole("tab", { name: /Archivos y analisis/ });
+    expect(workspaceTab).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.keyDown(workspaceTab, { key: "ArrowRight" });
+    const reportsTab = screen.getByRole("tab", { name: /Reportes/ });
+    expect(reportsTab).toHaveAttribute("aria-selected", "true");
+    expect(reportsTab).toHaveFocus();
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "tab-reports");
+
+    fireEvent.keyDown(reportsTab, { key: "End" });
+    expect(screen.getByRole("tab", { name: /Asistente/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 });
