@@ -96,7 +96,7 @@ Prioridad: **P0** = riesgo alto o bloquea uso sostenido; **P1** = importante par
 | P2-3 | Sin licencia ni politica de seguridad | Definir `LICENSE` segun el objetivo (academico/privado) y `SECURITY.md` con reporte de vulnerabilidades |
 | P2-4 | CRUD incompleto | Faltan editar/archivar/eliminar proyecto, archivo y reporte; hoy el demo acumula datos |
 | P2-5 | Sin versionado de archivos en la practica | El campo `version` existe, pero no hay flujo de reemplazo/revision | Definir nueva version con historial y comparacion de hashes |
-| P2-6 | Sin visor geometrico | El usuario no puede ver el contorno ni verificar visualmente | Visor 2D (SVG/Canvas) en fase 2, solo lectura, con capas y handles |
+| P2-6 | Sin visor geometrico | El usuario no puede ver el contorno ni verificar visualmente | Visor 2D (SVG/Canvas) en fase 2, solo lectura, con capas y handles (cerrado 2026-12-17, ADR-0013) |
 | P2-7 | Sin i18n | Textos en espanol hardcodeados | Mantener espanol; extraer textos solo si se internacionaliza |
 | P2-8 | Scripts Windows-first | Sin equivalentes bash | Portar la automatizacion a Python multiplataforma o documentar macOS/Linux |
 | P2-9 | Ruido de fin de linea/BOM en Windows | Sin `.editorconfig`/`.gitattributes`; fixtures DXF sensibles a EOL | Normalizar texto y marcar `*.dxf -text` para no alterar hashes |

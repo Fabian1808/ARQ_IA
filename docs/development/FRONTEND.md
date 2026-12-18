@@ -2,7 +2,7 @@
 
 **Version:** 0.5 · **Fecha:** 2026-12-17\
 **Stack:** React 19 + TypeScript 5.9 + Vite 8\
-**Pruebas:** Vitest 5 + jsdom + Testing Library (17 pruebas) y Playwright E2E (1 flujo)\
+**Pruebas:** Vitest 5 + jsdom + Testing Library (21 pruebas) y Playwright E2E (1 flujo)\
 **Calidad:** ESLint 10 + Prettier 3 y presupuesto de bundle en el build\
 **Accesibilidad:** `@axe-core/playwright` (WCAG 2.1 A/AA) en el flujo E2E
 
@@ -34,6 +34,7 @@ apps/frontend/
       ProjectSidebar.tsx
       FileWorkspace.tsx
       AnalysisView.tsx
+      GeometryViewer.tsx Visor SVG 2D de solo lectura (capas y handles)
       ReportsView.tsx
       ChatPanel.tsx
       AiStatusBadge.tsx
@@ -44,6 +45,7 @@ apps/frontend/
       mockApi.ts        fetch falso por metodo y ruta
       fixtures.ts       Proyecto, archivo, analisis, reporte y chat
       App.test.tsx
+      GeometryViewer.test.tsx
       ErrorBoundary.test.tsx
       format.test.ts
   e2e/
@@ -62,7 +64,7 @@ npm run lint       # ESLint (flat config, TS, React Hooks/Refresh)
 npm run format     # Prettier --write
 npm run format:check  # verifica formato sin modificar
 npm run typecheck  # tsc --noEmit
-npm test           # Vitest, 17 pruebas
+npm test           # Vitest, 21 pruebas
 npm run build      # typecheck + build en dist/ + presupuesto de bundle
 npm run bundle:check  # valida dist/assets contra el presupuesto gzip
 npm run preview    # vista previa del build
@@ -77,7 +79,7 @@ npm run test:e2e   # build + Playwright (requiere Chrome o Chromium)
 
 ### Pruebas E2E
 
-`npm run test:e2e` compila la interfaz y ejecuta `apps/frontend/e2e/flow.spec.ts` contra un backend aislado (`scripts/e2e_server.py`) que usa SQLite y almacenamiento temporales, aplica migraciones Alembic y deshabilita la IA. El flujo crea un proyecto, carga `fx01_rect_closed_m.dxf`, espera el analisis asincrono, comprueba 20 m² / 18 m sin advertencias, descarga el XLSX, recarga y recupera la actividad y el resultado. Ademas ejecuta axe (WCAG 2.1 A/AA) en inicio, workspace con analisis, Reportes y Asistente, y valida la navegacion por teclado del `tablist` con flechas, Home y End.
+`npm run test:e2e` compila la interfaz y ejecuta `apps/frontend/e2e/flow.spec.ts` contra un backend aislado (`scripts/e2e_server.py`) que usa SQLite y almacenamiento temporales, aplica migraciones Alembic y deshabilita la IA. El flujo crea un proyecto, carga `fx01_rect_closed_m.dxf`, espera el analisis asincrono, comprueba 20 m² / 18 m sin advertencias, descarga el XLSX, recarga y recupera la actividad y el resultado. Tambien valida el visor geometrico 2D (SVG con contornos visibles y alternancia de capas). Ademas ejecuta axe (WCAG 2.1 A/AA) en inicio, workspace con analisis, Reportes y Asistente, y valida la navegacion por teclado del `tablist` con flechas, Home y End.
 
 - En local se puede usar el Chrome instalado con `$env:ARQAI_E2E_CHANNEL="chrome"`; si no, Playwright usa su Chromium (`npx playwright install chromium`).
 - El puerto por defecto es `8010` (`ARQAI_E2E_PORT` lo cambia) y Python se busca en `.venv` o en `ARQAI_PYTHON`.
@@ -108,7 +110,7 @@ FastAPI monta `apps/frontend/dist` en `/app/` y redirige `/` a `/app/`. El build
 
 1. **Proyecto:** listado, creacion con nombre/descripcion/disciplinas y seleccion. Al cambiar de proyecto se cargan archivos, tareas y reportes.
 2. **Carga DXF:** validacion de extension en cliente y servidor; se muestra tamano, version y SHA-256. Tras cargar, se ejecuta el analisis automaticamente.
-3. **Analisis:** tras cargar el DXF se envia `POST /files/{id}/analyze` (respuesta `202` con tarea `pending`); la interfaz consulta `GET /tasks/{id}` cada 400 ms hasta un estado terminal, muestra la etapa (`progress`) con barra de progreso y permite cancelar con `POST /tasks/{id}/cancel`. Si el analisis termina, muestra resumen (polilineas, validas, abiertas, invalidas, advertencias, entidades, capas, textos), fuente, unidades `$INSUNITS`, version DXF, tolerancia, tabla de areas/perimetros en unidades del dibujo y en m²/m cuando se conocen, advertencias e inventario. El inventario de capas incluye las capas usadas por entidades aunque falten en la tabla `LAYER` del DXF; se marcan como "capa implicita" para distinguirlas de las definidas. Los estados `failed` y `cancelled` se muestran con aviso y sin resultados.
+3. **Analisis:** tras cargar el DXF se envia `POST /files/{id}/analyze` (respuesta `202` con tarea `pending`); la interfaz consulta `GET /tasks/{id}` cada 400 ms hasta un estado terminal, muestra la etapa (`progress`) con barra de progreso y permite cancelar con `POST /tasks/{id}/cancel`. Si el analisis termina, muestra resumen (polilineas, validas, abiertas, invalidas, advertencias, entidades, capas, textos), fuente, unidades `$INSUNITS`, version DXF, tolerancia, tabla de areas/perimetros en unidades del dibujo y en m²/m cuando se conocen, advertencias e inventario. El inventario de capas incluye las capas usadas por entidades aunque falten en la tabla `LAYER` del DXF; se marcan como "capa implicita" para distinguirlas de las definidas. Los estados `failed` y `cancelled` se muestran con aviso y sin resultados. Para analisis completados se muestra el visor geometrico 2D de solo lectura (`GET /tasks/{id}/geometry`) con contornos SVG por capa, casillas para ocultar capas, handles opcionales, aviso de truncado y reintento ante error.
 4. **Reportes:** descarga directa JSON/CSV/XLSX desde el resultado y listado paginado del proyecto.
 5. **Asistente:** contexto automatico (ultimo analisis), tarea o reporte; opcion de desactivar el contexto; conversacion con `conversation_id`; restauracion del historial por proyecto desde el backend y boton "Nueva conversacion"; respuesta con proveedor, modelo, duracion, tokens y detalle del contexto enviado. Si Ollama no esta disponible o el semaforo de concurrencia devuelve `ai_busy`, se muestra un aviso accionable y el error 503 del backend.
 6. **Resiliencia:** `ErrorBoundary` envuelve la aplicacion; ante un error de render muestra un mensaje, permite recargar y copiar un diagnostico (fecha, URL, navegador, error y pila) sin dejar la pantalla en blanco.
@@ -118,7 +120,7 @@ FastAPI monta `apps/frontend/dist` en `/app/` y redirige `/` a `/app/`. El build
 - El frontend **no envia el archivo DXF al modelo**; el backend construye un resumen acotado. La interfaz muestra cuantos caracteres se enviaron y si hubo truncamiento.
 - El contexto de analisis puede desactivarse; en ese caso solo se comparte nombre/descripcion del proyecto y la pregunta.
 - No hay autenticacion en la interfaz: es una aplicacion local de un solo usuario. El backend bloquea clientes no loopback salvo `ALLOW_REMOTE=true`; si expone la API en red, use `API_TOKEN` en los clientes (la UI integrada esta pensada para uso local).
-- No hay visor grafico de geometria ni edicion; el alcance del Dia 10 es verificar datos y reportes.
+- No hay edicion de geometria; el visor 2D es de solo lectura y de ajuste automatico (sin zoom/pan ni seleccion de contorno).
 - El `conversation_id` activo se guarda en `localStorage` por proyecto y el historial se recarga desde `GET /projects/{id}/chat/history`; "Nueva conversacion" limpia el hilo en pantalla.
 - Las respuestas del modelo se muestran como texto plano (el prompt prohibe Markdown y tablas) y no se ejecutan.
 
@@ -145,7 +147,8 @@ Cobertura funcional:
 - Paginacion incremental: historial y reportes muestran "Cargar mas (X de Y)" y solicitan `offset` siguiente sin duplicar entradas.
 - `ErrorBoundary`: mensaje de respaldo y copia de diagnostico al portapapeles.
 - Formato de numeros, areas, longitudes, bytes, unidades y hashes.
-- Contrato de tipos: `apps/backend/tests/test_frontend_contract.py` verifica en `pytest` que los campos de los esquemas Pydantic usados por la UI existan en `src/types.ts` y que OpenAPI exponga `202` en analisis, `POST /tasks/{task_id}/cancel` y `progress`.
+- Visor geometrico: `GeometryViewer.test.tsx` cubre contornos, capas, handles, truncado, error con reintento y estado sin polilineas; `App.test.tsx` verifica la carga de la vista previa tras analizar.
+- Contrato de tipos: `apps/backend/tests/test_frontend_contract.py` verifica en `pytest` que los campos de los esquemas Pydantic usados por la UI existan en `src/types.ts` y que OpenAPI exponga `202` en analisis, `POST /tasks/{task_id}/cancel`, `progress` y `GET /tasks/{task_id}/geometry`.
 - Calidad estatica: `npm run lint` (ESLint) y `npm run format:check` (Prettier) en verde; `npm run build` verifica el presupuesto gzip del bundle.
 
 La validacion manual con backend real y Ollama se registro en `docs/development/ENVIRONMENT.md`. El flujo de aceptacion en navegador real se automatiza con Playwright (`e2e/flow.spec.ts`, ver ADR-0008).

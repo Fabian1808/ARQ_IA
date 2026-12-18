@@ -5,9 +5,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.api.deps import AnalysisRunnerDep, DbSession
+from app.api.deps import AnalysisRunnerDep, DbSession, Storage
 from app.schemas.analysis import TaskListResponse, TaskResponse
+from app.schemas.geometry import GeometryPreview
 from app.services.analysis import cancel_task, task_response
+from app.services.geometry_preview import build_geometry_preview
 from app.services.tasks import approve_task, get_task, list_project_tasks
 
 router = APIRouter(tags=["tasks"])
@@ -16,6 +18,14 @@ router = APIRouter(tags=["tasks"])
 @router.get("/tasks/{task_id}", response_model=TaskResponse)
 def get_task_endpoint(task_id: uuid.UUID, db: DbSession) -> TaskResponse:
     return task_response(get_task(db, task_id))
+
+
+@router.get("/tasks/{task_id}/geometry", response_model=GeometryPreview)
+def get_task_geometry_endpoint(
+    task_id: uuid.UUID, db: DbSession, storage: Storage
+) -> GeometryPreview:
+    """Vista previa 2D de solo lectura: contornos linealizados, capas y avisos."""
+    return build_geometry_preview(db, storage, task_id)
 
 
 @router.post("/tasks/{task_id}/approve", response_model=TaskResponse)

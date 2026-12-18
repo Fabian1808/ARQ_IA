@@ -839,6 +839,94 @@ a {
   font-size: 0.85rem;
 }
 
+/* Visor geometrico -------------------------------------------------------- */
+
+.viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.viewer__toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+
+.viewer__layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.viewer__layers legend {
+  margin-bottom: 0.3rem;
+  padding: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.viewer__layer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+}
+
+.viewer__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.viewer__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.viewer__canvas {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fbfdfe;
+  padding: 0.4rem;
+}
+
+.viewer__canvas svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 520px;
+}
+
+.viewer__background {
+  fill: #fbfdfe;
+}
+
+.viewer__label {
+  fill: var(--navy);
+  stroke: #ffffff;
+  paint-order: stroke;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  pointer-events: none;
+}
+
+.viewer__footer {
+  font-size: 0.8rem;
+}
+
 /* Reports ----------------------------------------------------------------- */
 
 .report-list {

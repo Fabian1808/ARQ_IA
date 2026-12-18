@@ -156,6 +156,14 @@ Las integraciones con AutoCAD, Revit y SketchUp quedan condicionadas a contar co
 - **Documentacion:** ADR-0012, `TEST_PLAN.md`, `README.md`, `AGENTS.md`, `INDEX.md` y `CHANGELOG.md`.
 - **Pendiente:** respaldos automaticos programados, visor geometrico y CRUD de proyectos/archivos.
 
-## 17. Proximo registro
+## 17. Visor geometrico 2D (2026-12-17)
+
+- **Endpoint:** `GET /api/v1/tasks/{task_id}/geometry` recalcula contornos linealizados desde la copia de trabajo (solo lectura), con unidades, tolerancia, limites, capas, advertencias y truncado a 200 contornos / 2000 puntos por contorno.
+- **Interfaz:** `GeometryViewer.tsx` dibuja SVG con colores por capa, relleno para contornos validos cerrados, linea discontinua para abiertos o invalidos, handles opcionales y casillas de capas; `AnalysisView` lo integra solo en analisis completados.
+- **Calidad:** 121 pruebas backend aprobadas y 2 opt-in omitidas (Ollama y PostgreSQL); 21 pruebas frontend Vitest y 1 E2E Playwright con 4 escaneos axe (incluye el visor y el manejo de capas); `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
+- **Documentacion:** ADR-0013, `API.md`, `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md`, `README.md`, `AGENTS.md` y `CHANGELOG.md`.
+- **Pendiente:** respaldos automaticos programados y CRUD de proyectos/archivos.
+
+## 18. Proximo registro
 
 Al iniciar la Fase 2 se registraran los planos DXF reales anonimizados, la ampliacion de la regresion geometrica, el visor de geometria y las pruebas de aceptacion con usuarios. Tambien se revisara la conveniencia de instalar PostgreSQL nativo.

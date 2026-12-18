@@ -173,6 +173,51 @@ export interface TaskListItem {
   completed_at: string | null;
 }
 
+export interface PreviewPoint {
+  x: number;
+  y: number;
+}
+
+export interface ContourPreview {
+  handle: string;
+  entity_type: string;
+  layer: string;
+  closed: boolean;
+  valid: boolean;
+  status: string;
+  has_bulges: boolean;
+  points: PreviewPoint[];
+  area: number | null;
+  area_m2: number | null;
+  perimeter: number | null;
+  perimeter_m: number | null;
+  issues: string[];
+  truncated: boolean;
+}
+
+export interface GeometryBounds {
+  min_x: number;
+  min_y: number;
+  max_x: number;
+  max_y: number;
+}
+
+export interface GeometryPreview {
+  task_id: string;
+  file_id: string | null;
+  filename: string;
+  file_hash: string;
+  units: string;
+  units_label: string;
+  units_known: boolean;
+  tolerance: number;
+  bounds: GeometryBounds | null;
+  contours: ContourPreview[];
+  layers: LayerInfo[];
+  warnings: WarningItem[];
+  contours_truncated: boolean;
+}
+
 export interface Report {
   id: string;
   project_id: string;

@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y corregido (2026-12-17 - Visor geometrico 2D de solo lectura)
+
+- **Endpoint de vista previa (P2-6):** `GET /api/v1/tasks/{task_id}/geometry` recalcula contornos linealizados desde la copia de trabajo (sin persistir vertices ni modificar el DXF), con unidades `$INSUNITS`, tolerancia, limites, capas, advertencias y truncado a 200 contornos / 2000 puntos por contorno; `409` si el analisis no esta completado y `404` si falta la tarea o la copia de trabajo.
+- **Visor SVG:** `GeometryViewer.tsx` muestra los contornos con color por capa, relleno para contornos validos cerrados, linea discontinua para abiertos o invalidos, handles opcionales y casillas de capas; se integra en `AnalysisView` para analisis completados con reintento ante error y aviso de truncado.
+- **Pruebas:** 3 pruebas backend en `test_geometry_preview.py`, contrato de tipos ampliado a `GeometryPreview` (121 pruebas backend aprobadas y 2 opt-in omitidas en total), 4 pruebas Vitest en `GeometryViewer.test.tsx` (21 frontend en total) y E2E con axe incluyendo la alternancia de capas del visor.
+- **Documentacion:** ADR-0013 y actualizacion de `API.md`, `FRONTEND.md`, `TEST_PLAN.md`, `ENVIRONMENT.md`, `INDEX.md`, `AGENTS.md`, `README.md` y `audit/2026-12-16-robustness-pass.md`.
+
 ### Añadido y corregido (2026-12-17 - PostgreSQL en CI y prueba de humo)
 
 - **Job `postgres` (P1-5):** `.github/workflows/ci.yml` levanta `postgres:16` y ejecuta `alembic upgrade head`, `downgrade base` y `upgrade head` sobre una base vacia.

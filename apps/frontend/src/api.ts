@@ -5,6 +5,7 @@ import type {
   ChatPayload,
   ChatReply,
   CreateProjectPayload,
+  GeometryPreview,
   Paginated,
   Project,
   Report,
@@ -146,6 +147,10 @@ export const api = {
 
   getTask(taskId: string): Promise<Analysis> {
     return request(`/tasks/${encodeURIComponent(taskId)}`);
+  },
+
+  getTaskGeometry(taskId: string): Promise<GeometryPreview> {
+    return request(`/tasks/${encodeURIComponent(taskId)}/geometry`);
   },
 
   cancelTask(taskId: string): Promise<Analysis> {

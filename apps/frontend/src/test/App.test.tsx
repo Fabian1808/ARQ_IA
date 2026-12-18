@@ -8,6 +8,7 @@ import {
   makeAnalysis,
   makeChatReply,
   makeFile,
+  makeGeometryPreview,
   makeProject,
   makeReport,
   makeTask,
@@ -146,6 +147,7 @@ describe("App", () => {
         reports.unshift(report);
         return { status: 201, body: analysis };
       },
+      "GET /tasks/t1/geometry": () => ({ body: makeGeometryPreview() }),
     });
 
     render(<App />);
@@ -162,6 +164,7 @@ describe("App", () => {
     expect(screen.getAllByText("20 m²").length).toBeGreaterThan(0);
     expect(screen.getByText(/Unidades no definidas en el dibujo/)).toBeInTheDocument();
     expect(screen.getAllByText("MUROS").length).toBeGreaterThan(0);
+    expect(await screen.findByRole("img", { name: /Vista previa geometrica/ })).toBeInTheDocument();
     expect(calls.some((call) => call.path === "/files/f1/analyze")).toBe(true);
 
     const download = await screen.findByRole("link", { name: "Descargar XLSX" });
@@ -408,6 +411,7 @@ describe("App", () => {
         }
         return { body: makeAnalysis() };
       },
+      "GET /tasks/t1/geometry": () => ({ body: makeGeometryPreview() }),
     });
 
     render(<App />);

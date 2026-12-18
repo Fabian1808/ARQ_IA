@@ -2,6 +2,7 @@ import type {
   AIStatus,
   Analysis,
   ChatReply,
+  GeometryPreview,
   Project,
   Report,
   StoredFile,
@@ -125,6 +126,70 @@ export function makeAnalysis(overrides: Partial<Analysis> = {}): Analysis {
     error: null,
     created_at: "2026-12-15T10:02:00Z",
     completed_at: "2026-12-15T10:02:01Z",
+    ...overrides,
+  };
+}
+
+export function makeGeometryPreview(overrides: Partial<GeometryPreview> = {}): GeometryPreview {
+  return {
+    task_id: "t1",
+    file_id: "f1",
+    filename: "fx01_rect_closed_m.dxf",
+    file_hash: "a".repeat(64),
+    units: "m",
+    units_label: "metros",
+    units_known: true,
+    tolerance: 0.000001,
+    bounds: { min_x: 0, min_y: 0, max_x: 5, max_y: 4 },
+    contours: [
+      {
+        handle: "2F",
+        entity_type: "LWPOLYLINE",
+        layer: "MUROS",
+        closed: true,
+        valid: true,
+        status: "valid",
+        has_bulges: false,
+        points: [
+          { x: 0, y: 0 },
+          { x: 5, y: 0 },
+          { x: 5, y: 4 },
+          { x: 0, y: 4 },
+        ],
+        area: 20,
+        area_m2: 20,
+        perimeter: 18,
+        perimeter_m: 18,
+        issues: [],
+        truncated: false,
+      },
+      {
+        handle: "3A",
+        entity_type: "LWPOLYLINE",
+        layer: "MUROS",
+        closed: false,
+        valid: false,
+        status: "open",
+        has_bulges: false,
+        points: [
+          { x: 1, y: 1 },
+          { x: 2, y: 1 },
+          { x: 2, y: 2 },
+        ],
+        area: null,
+        area_m2: null,
+        perimeter: null,
+        perimeter_m: null,
+        issues: ["open_contour"],
+        truncated: false,
+      },
+    ],
+    layers: [
+      { name: "MUROS", color: 7, linetype: "Continuous", entity_count: 2, defined_in_table: true },
+      { name: "0", color: 7, linetype: "Continuous", entity_count: 0, defined_in_table: true },
+    ],
+    warnings: [],
+    contours_truncated: false,
     ...overrides,
   };
 }

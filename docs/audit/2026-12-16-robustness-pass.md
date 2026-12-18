@@ -28,6 +28,7 @@ Resultado verificado: **79 pruebas backend aprobadas** (mas 1 opt-in de Ollama o
 | P1-8 | Crecimiento sin control | **Cerrado** | Deduplicacion por hash en la carga (`file.deduplicated`), politica `RETENTION_DAYS`/`RETENTION_KEEP_LATEST`, `app/services/retention.py` con plan/aplicacion y auditoria `retention.cleanup`, y `scripts/cleanup.py`/`cleanup.ps1` con simulacion por defecto y confirmacion `CONFIRMAR` (ADR-0009, `docs/development/RETENTION.md`) |
 | P1-9 | Chat sin control de concurrencia | **Cerrado** | Semaforo (`AI_MAX_CONCURRENT_REQUESTS`), espera acotada (`AI_QUEUE_TIMEOUT_SECONDS`), 503 `ai_busy` y auditoria `assistant.chat_busy` |
 | P1-10 | Accesibilidad no automatizada | **Cerrado** | Pestanas con `aria-controls`, foco, flechas/Home/End y pruebas; auditoria axe (WCAG 2.1 A/AA) en 4 estados dentro del E2E Playwright, foco visible global y correccion de contraste de `--warning` (ADR-0011) |
+| P2-6 | Sin visor geometrico | **Cerrado** | `GET /api/v1/tasks/{task_id}/geometry` con contornos linealizados, capas, handles, limites y truncado; visor SVG `GeometryViewer.tsx` con capas y handles; pruebas backend, Vitest y E2E con axe (ADR-0013) |
 | P2-10 | Sin error boundary en React | **Cerrado** | `ErrorBoundary` con recarga y copia de diagnostico; pruebas en Vitest |
 
 Tambien se corrigieron dos defectos detectados durante la revision:
@@ -86,7 +87,7 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 
 1. **P0-2 completo:** cerrado el 2026-12-17 con la cola en proceso, polling y cancelacion (ver seccion 6 y ADR-0007).
 2. **P1-5:** validacion de migraciones en PostgreSQL dentro de CI.
-3. **P2-6:** visor 2D de solo lectura para revisar contornos y advertencias sin confiar solo en la tabla.
+3. **P2-6:** cerrado con visor 2D de solo lectura para revisar contornos, capas y handles (ADR-0013); quedan zoom/pan y seleccion de contorno como mejoras futuras.
 4. **Operacion:** programar respaldos automaticos (Programador de tareas) y limpieza periodica (`scripts/cleanup.ps1`), y respaldar PostgreSQL con `pg_dump`; la politica de retencion y deduplicacion por hash ya esta implementada (ADR-0009).
 5. **Seguridad de red:** definir si la UI atendera equipos remotos; en ese caso agregar manejo de token en el cliente y descargas autenticadas.
 
@@ -139,3 +140,11 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 - **Prueba de humo opt-in:** `apps/backend/tests/test_postgres.py` (omitida por defecto salvo `ARQAI_TEST_POSTGRES=1`) comprueba tablas migradas, `/health/ready`, proyecto, carga de FX-01, analisis asincrono, reportes, descarga XLSX e historial de tareas.
 - **Verificacion local:** `pytest` suma 1 prueba omitida (PostgreSQL); la prueba de humo no se ejecuto en la estacion sin PostgreSQL/Docker y queda validada por el job de CI. 114 pruebas backend aprobadas, 17 Vitest, 1 E2E Playwright, `ruff`, `mypy`, `tsc`, ESLint, Prettier y build en verde.
 - **Documentacion:** ADR-0012 y actualizacion de `TEST_PLAN.md`, `ENVIRONMENT.md`, `INDEX.md`, `AGENTS.md`, `README.md` y `CHANGELOG.md`.
+
+## 12. Actualizacion 2026-12-17 - Visor geometrico 2D (P2-6)
+
+- **Endpoint:** `GET /api/v1/tasks/{task_id}/geometry` devuelve `GeometryPreview` (unidades, tolerancia, limites, capas, advertencias y contornos linealizados); `404` si falta la tarea o la copia de trabajo, `409` si el analisis no esta completado.
+- **Recalculo determinista:** `app/services/geometry_preview.py` linealiza la copia de trabajo con `linearize_polyline` (arcos incluidos) y cruza los resultados del analisis; no guarda vertices en base ni reportes. Limite de 200 contornos y 2000 puntos por contorno con marca de truncado.
+- **Interfaz:** `GeometryViewer.tsx` dibuja SVG con colores por capa, relleno para contornos validos cerrados, linea discontinua para abiertos/invalidos, handles opcionales y casillas de capas; `AnalysisView` lo integra en analisis completados.
+- **Verificacion:** 121 pruebas backend aprobadas, 21 Vitest, 1 E2E Playwright con 4 escaneos axe (incluye visor), `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
+- **Documentacion:** ADR-0013 y actualizacion de `API.md`, `FRONTEND.md`, `TEST_PLAN.md`, `ENVIRONMENT.md`, `INDEX.md`, `AGENTS.md`, `README.md` y `CHANGELOG.md`.

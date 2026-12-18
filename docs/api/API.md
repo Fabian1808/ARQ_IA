@@ -279,6 +279,51 @@ Cada advertencia usa uno de estos codigos: `open_polyline`, `self_intersection`,
 
 Devuelve el mismo contrato `TaskResponse` con el estado actual de la tarea (404 `not_found` si no existe). Es el endpoint de polling para las tareas `pending`/`running`/`cancelling`.
 
+### GET `/api/v1/tasks/{task_id}/geometry`
+
+Vista previa 2D de solo lectura para el visor. Solo aplica a tareas `analyze_dxf` en estado `completed` o `completed_with_warnings` (409 `conflict` si no esta completada; 404 si la tarea o la copia de trabajo no existen). Recalcula los contornos linealizados desde la copia de trabajo con codigo determinista (arcos con bulge incluidos), sin persistir vertices ni modificar el DXF original.
+
+- `bounds` contiene `min_x`, `min_y`, `max_x`, `max_y` de los contornos visibles, o `null` si no hay puntos.
+- `units`, `units_label`, `units_known` y `tolerance` provienen del analisis (`$INSUNITS` y tolerancia geometrica).
+- `contours` incluye `handle`, `entity_type`, `layer`, `closed`, `valid`, `status`, `has_bulges`, `points` (`[{x, y}]` redondeados a 6 decimales), `area`, `area_m2`, `perimeter`, `perimeter_m`, `issues` y `truncated`.
+- `layers` replica las capas del inventario (incluidas las implicitas) y `warnings` las advertencias del analisis.
+- Limites: hasta 200 contornos y 2000 puntos por contorno; al excederlos se marca `contours_truncated` o `truncated` y la interfaz lo advierte. El analisis y los reportes conservan la geometria completa.
+
+```json
+{
+  "task_id": "uuid",
+  "file_id": "uuid",
+  "filename": "fx01_rect_closed_m.dxf",
+  "file_hash": "sha256",
+  "units": "m",
+  "units_label": "Metros",
+  "units_known": true,
+  "tolerance": 0.000001,
+  "bounds": {"min_x": 0.0, "min_y": 0.0, "max_x": 5.0, "max_y": 4.0},
+  "contours": [
+    {
+      "handle": "2F",
+      "entity_type": "LWPOLYLINE",
+      "layer": "MUROS",
+      "closed": true,
+      "valid": true,
+      "status": "valid",
+      "has_bulges": false,
+      "points": [{"x": 0.0, "y": 0.0}, {"x": 5.0, "y": 0.0}, {"x": 5.0, "y": 4.0}, {"x": 0.0, "y": 4.0}],
+      "area": 20.0,
+      "area_m2": 20.0,
+      "perimeter": 18.0,
+      "perimeter_m": 18.0,
+      "issues": [],
+      "truncated": false
+    }
+  ],
+  "layers": [{"name": "MUROS", "color": 7, "linetype": "Continuous", "entity_count": 1, "defined_in_table": false}],
+  "warnings": [],
+  "contours_truncated": false
+}
+```
+
 ### GET `/api/v1/projects/{project_id}/tasks`
 
 Lista paginada de tareas del proyecto, de la mas reciente a la mas antigua. Parametros `limit` (1-100, por defecto 20) y `offset` (>= 0). Devuelve 404 si el proyecto no existe.
@@ -305,7 +350,7 @@ Lista paginada de tareas del proyecto, de la mas reciente a la mas antigua. Para
 }
 ```
 
-El cliente usa `GET /tasks/{task_id}` para obtener el resultado completo al seleccionar una entrada.
+El cliente usa `GET /tasks/{task_id}` para obtener el resultado completo al seleccionar una entrada y `GET /tasks/{task_id}/geometry` para cargar la vista previa geometrica de solo lectura en el visor SVG.
 
 ### POST `/api/v1/tasks/{task_id}/approve`
 
@@ -466,6 +511,7 @@ Estado del proveedor sin lanzar error si Ollama esta apagado:
 ## 4. Interfaz web y endpoints previstos
 
 - `GET /app/` sirve la interfaz compilada (si existe `apps/frontend/dist`); `/` redirige alli. En desarrollo se usa Vite en `http://127.0.0.1:5173/` con CORS habilitado para ese origen.
+- En el resultado del analisis la interfaz muestra el visor geometrico SVG (`GET /tasks/{id}/geometry`) con contornos linealizados, colores y casillas por capa, handles opcionales, aviso de truncado y reintento ante error; es de solo lectura y no modifica el DXF original.
 - Al seleccionar un proyecto la interfaz restaura la ultima conversacion del asistente desde `GET /projects/{id}/chat/history` y guarda el `conversation_id` en `localStorage`; "Nueva conversacion" inicia un hilo limpio.
 - Tras `POST /files/{id}/analyze` la interfaz consulta `GET /tasks/{id}` cada 400 ms hasta un estado terminal, muestra la etapa (`progress`) y un boton "Cancelar analisis" que llama a `POST /tasks/{id}/cancel`; si la respuesta inicial ya es terminal no hace polling.
 - La interfaz carga las primeras 20 tareas y 20 reportes del proyecto y pide paginas siguientes con `GET /projects/{id}/tasks?limit=20&offset=N` y `GET /projects/{id}/reports?limit=20&offset=N` cuando se usa "Cargar mas"; los totales provienen del campo `total`.

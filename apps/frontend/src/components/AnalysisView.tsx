@@ -11,6 +11,7 @@ import {
   unitSymbol,
 } from "../format";
 import type { Analysis } from "../types";
+import { GeometryViewer } from "./GeometryViewer";
 
 interface AnalysisViewProps {
   analysis: Analysis;
@@ -105,6 +106,8 @@ export function AnalysisView({ analysis, onOpenReports }: AnalysisViewProps) {
           </div>
         ))}
       </div>
+
+      {!isFailed ? <GeometryViewer key={analysis.task_id} taskId={analysis.task_id} /> : null}
 
       <div className="table-wrap">
         <table className="data-table">

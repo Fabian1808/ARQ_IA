@@ -35,6 +35,19 @@ test("crea proyecto, analiza FX-01, descarga reporte y conserva actividad", asyn
   await expect(page.getByText("20 m²").first()).toBeVisible();
   await expect(page.getByText("18 m").first()).toBeVisible();
   await expect(page.getByText("Sin advertencias para este analisis.")).toBeVisible();
+
+  // Visor 2D de solo lectura: contornos, capas y handles.
+  await expect(page.getByRole("heading", { name: "Vista previa geometrica" })).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: /Vista previa geometrica de fx01_rect_closed_m\.dxf/ }),
+  ).toBeVisible();
+  const layerToggle = page.getByRole("checkbox", { name: /MUROS/ });
+  await layerToggle.uncheck();
+  await expect(page.getByText(/Todas las capas estan ocultas/)).toBeVisible();
+  await layerToggle.check();
+  await expect(
+    page.getByRole("img", { name: /Vista previa geometrica de fx01_rect_closed_m\.dxf/ }),
+  ).toBeVisible();
   await expectNoAxeViolations(page, "workspace con analisis");
 
   const downloadPromise = page.waitForEvent("download");

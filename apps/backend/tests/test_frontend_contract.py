@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 from app.main import create_app
-from app.schemas import analysis, chat, file, project, report
+from app.schemas import analysis, chat, file, geometry, project, report
 from pydantic import BaseModel
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -36,6 +36,10 @@ SCHEMA_TO_INTERFACE: dict[str, type[BaseModel]] = {
     "InventoryInfo": analysis.InventoryInfo,
     "TaskResponse": analysis.TaskResponse,
     "TaskListItem": analysis.TaskListItem,
+    "PreviewPoint": geometry.PreviewPoint,
+    "ContourPreview": geometry.ContourPreview,
+    "GeometryBounds": geometry.GeometryBounds,
+    "GeometryPreview": geometry.GeometryPreview,
     "ReportRead": report.ReportRead,
     "ChatRequest": chat.ChatRequest,
     "ChatContextInfo": chat.ChatContextInfo,
@@ -102,3 +106,6 @@ def test_openapi_exposes_async_analysis_and_cancel() -> None:
     task_schema = openapi["components"]["schemas"]["TaskResponse"]["properties"]
     assert "progress" in task_schema
     assert "status" in task_schema
+
+    geometry = paths["/api/v1/tasks/{task_id}/geometry"]["get"]
+    assert "200" in geometry["responses"]
