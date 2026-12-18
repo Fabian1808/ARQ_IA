@@ -40,6 +40,7 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | [`docs/decisions/0009-retencion-limpieza-deduplicacion.md`](decisions/0009-retencion-limpieza-deduplicacion.md) | Retencion, limpieza controlada y deduplicacion por hash |
 | [`docs/decisions/0010-lint-formato-y-presupuesto-frontend.md`](decisions/0010-lint-formato-y-presupuesto-frontend.md) | ESLint, Prettier y presupuesto de bundle en el frontend |
 | [`docs/decisions/0011-accesibilidad-axe-e2e.md`](decisions/0011-accesibilidad-axe-e2e.md) | Auditoria de accesibilidad con axe en el E2E |
+| [`docs/decisions/0012-postgresql-en-ci.md`](decisions/0012-postgresql-en-ci.md) | Migraciones y flujo base en PostgreSQL dentro de CI |
 
 ### API y datos
 

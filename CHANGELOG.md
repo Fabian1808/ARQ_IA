@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y corregido (2026-12-17 - PostgreSQL en CI y prueba de humo)
+
+- **Job `postgres` (P1-5):** `.github/workflows/ci.yml` levanta `postgres:16` y ejecuta `alembic upgrade head`, `downgrade base` y `upgrade head` sobre una base vacia.
+- **Prueba opt-in:** `apps/backend/tests/test_postgres.py` (activa con `ARQAI_TEST_POSTGRES=1` y `DATABASE_URL=postgresql+psycopg://...`) verifica tablas migradas, readiness, proyecto, carga de FX-01, analisis asincrono, reportes, descarga XLSX e historial de tareas. En local se omite por defecto.
+- **Pruebas:** 114 pruebas backend aprobadas y 2 opt-in omitidas (Ollama y PostgreSQL), 17 pruebas frontend Vitest y 1 E2E Playwright con axe; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
+- **Documentacion:** ADR-0012 y actualizacion de `TEST_PLAN.md`, `ENVIRONMENT.md`, `README.md`, `AGENTS.md`, `INDEX.md` y `audit/2026-12-16-robustness-pass.md`.
+
 ### Añadido y corregido (2026-12-17 - Accesibilidad automatizada con axe en E2E)
 
 - **Auditoria axe (P1-10):** `@axe-core/playwright` escanea con WCAG 2.1 A/AA el inicio, el workspace con analisis, Reportes y Asistente dentro de `apps/frontend/e2e/flow.spec.ts`; cualquier violacion falla la suite E2E. El primer escaneo detecto contraste insuficiente en `.pill--warning` (4.28:1) y se corrigio `--warning` a `#7f5600`.

@@ -22,7 +22,7 @@ Resultado verificado: **79 pruebas backend aprobadas** (mas 1 opt-in de Ollama o
 | P1-2 | Chat pierde el hilo al recargar | **Cerrado** | Restauracion desde `/chat/history`, `conversation_id` en `localStorage` y boton "Nueva conversacion" |
 | P1-3 | Contratos TypeScript manuales | **Cerrado** | Prueba de contrato `apps/backend/tests/test_frontend_contract.py`: cada campo Pydantic usado por la UI debe existir en `apps/frontend/src/types.ts`; tambien verifica OpenAPI (`202` de analisis, cancelacion y `progress`) |
 | P1-4 | Sin E2E automatizado | **Cerrado** | Playwright (`apps/frontend/e2e/flow.spec.ts`) contra build + SQLite temporal + proveedor falso; servidor aislado `scripts/e2e_server.py`, job `e2e` en CI y `check.ps1 -WithE2E` |
-| P1-5 | PostgreSQL no validado | **Pendiente** | Sin servicio Postgres en CI |
+| P1-5 | PostgreSQL no validado | **Cerrado** | Job `postgres` en CI con `postgres:16`: `alembic upgrade head`, `downgrade base`, `upgrade head` y prueba opt-in `apps/backend/tests/test_postgres.py` (readiness, carga DXF, analisis, reporte y descarga) (ADR-0012) |
 | P1-6 | Sin lint de frontend | **Cerrado** | ESLint 10 flat (`eslint.config.js`) con TypeScript, React Hooks y React Refresh; Prettier 3 (`format:check`); presupuesto gzip del bundle en `npm run build` (`scripts/check-bundle.mjs`, 150 kB JS / 30 kB CSS); CI y `check.ps1` actualizados (ADR-0010) |
 | P1-7 | Observabilidad minima | **Cerrado** | `X-Request-ID` en respuestas y errores, log de acceso con duracion, `/health/live` y `/health/ready` con DB/storage |
 | P1-8 | Crecimiento sin control | **Cerrado** | Deduplicacion por hash en la carga (`file.deduplicated`), politica `RETENTION_DAYS`/`RETENTION_KEEP_LATEST`, `app/services/retention.py` con plan/aplicacion y auditoria `retention.cleanup`, y `scripts/cleanup.py`/`cleanup.ps1` con simulacion por defecto y confirmacion `CONFIRMAR` (ADR-0009, `docs/development/RETENTION.md`) |
@@ -131,3 +131,11 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 - **Foco y contraste:** regla global `:focus-visible` con anillo `--accent` y variante clara sobre la cabecera; se corrigio `--warning` de `#9a6a09` a `#7f5600` tras detectar contraste 4.28:1 en `.pill--warning`.
 - **Verificacion:** 114 pruebas backend aprobadas (+1 opt-in de Ollama omitida), 17 pruebas frontend Vitest y 1 E2E Playwright con 4 escaneos axe aprobados; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
 - **Documentacion:** ADR-0011 y actualizacion de `FRONTEND.md`, `ENVIRONMENT.md`, `TEST_PLAN.md`, `INDEX.md` y `CHANGELOG.md`.
+
+## 11. Actualizacion 2026-12-17 - PostgreSQL en CI (P1-5)
+
+- **Job `postgres`:** `.github/workflows/ci.yml` levanta `postgres:16` como servicio con `DATABASE_URL=postgresql+psycopg://...`.
+- **Migraciones:** ejecuta `alembic upgrade head` desde base vacia, luego `downgrade base` y `upgrade head` para validar revisiones y reversiones.
+- **Prueba de humo opt-in:** `apps/backend/tests/test_postgres.py` (omitida por defecto salvo `ARQAI_TEST_POSTGRES=1`) comprueba tablas migradas, `/health/ready`, proyecto, carga de FX-01, analisis asincrono, reportes, descarga XLSX e historial de tareas.
+- **Verificacion local:** `pytest` suma 1 prueba omitida (PostgreSQL); la prueba de humo no se ejecuto en la estacion sin PostgreSQL/Docker y queda validada por el job de CI. 114 pruebas backend aprobadas, 17 Vitest, 1 E2E Playwright, `ruff`, `mypy`, `tsc`, ESLint, Prettier y build en verde.
+- **Documentacion:** ADR-0012 y actualizacion de `TEST_PLAN.md`, `ENVIRONMENT.md`, `INDEX.md`, `AGENTS.md`, `README.md` y `CHANGELOG.md`.

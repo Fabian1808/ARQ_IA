@@ -147,6 +147,15 @@ Las integraciones con AutoCAD, Revit y SketchUp quedan condicionadas a contar co
 - **Documentacion:** ADR-0011, `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md` y `CHANGELOG.md`.
 - **Pendiente:** respaldos automaticos programados, PostgreSQL en CI, visor geometrico y CRUD de proyectos/archivos.
 
-## 16. Proximo registro
+## 16. PostgreSQL en CI (2026-12-17)
+
+- **Job `postgres`:** `.github/workflows/ci.yml` usa el servicio `postgres:16` (`arqai`/`arqai`, base `arqai_test`) con `DATABASE_URL=postgresql+psycopg://arqai:arqai@localhost:5432/arqai_test` y `ARQAI_TEST_POSTGRES=1`.
+- **Migraciones:** `python -m alembic upgrade head`, `downgrade base` y `upgrade head` sobre una base vacia.
+- **Prueba opt-in:** `apps/backend/tests/test_postgres.py` valida tablas migradas, readiness, proyecto, carga de FX-01, analisis asincrono, reportes, descarga XLSX e historial de tareas; localmente se omite si `ARQAI_TEST_POSTGRES` no es `1`.
+- **Local:** sin PostgreSQL/Docker instalados, la prueba no se ejecuto aqui; se valida en el job de CI. `pytest` local reporta 114 aprobadas y 2 omitidas (Ollama y PostgreSQL).
+- **Documentacion:** ADR-0012, `TEST_PLAN.md`, `README.md`, `AGENTS.md`, `INDEX.md` y `CHANGELOG.md`.
+- **Pendiente:** respaldos automaticos programados, visor geometrico y CRUD de proyectos/archivos.
+
+## 17. Proximo registro
 
 Al iniciar la Fase 2 se registraran los planos DXF reales anonimizados, la ampliacion de la regresion geometrica, el visor de geometria y las pruebas de aceptacion con usuarios. Tambien se revisara la conveniencia de instalar PostgreSQL nativo.

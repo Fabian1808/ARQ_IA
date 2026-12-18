@@ -40,7 +40,7 @@ Notas sobre fixtures:
 
 ## 3. Pruebas unitarias y de integracion implementadas (Fase 1, Dias 6-10 + refuerzo 2026-12-16)
 
-Estado actual: **114 pruebas backend aprobadas** (`pytest`, mas 1 de integracion real con Ollama omitida por defecto), **17 pruebas frontend** (`Vitest`) y **1 flujo E2E** (`Playwright`). El backend incluye pruebas de geometria, integracion de analisis/reportes, analisis asincrono con progreso y cancelacion, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor, respaldo/restauracion, retencion/limpieza con deduplicacion por hash y contrato de tipos con la interfaz. El frontend suma pruebas de historial de chat, navegacion de pestanas, paginacion incremental, `ErrorBoundary`, polling de tareas y cancelacion; Playwright valida el flujo de aceptacion en navegador real contra el build servido por FastAPI, la navegacion por teclado y la accesibilidad con axe (WCAG 2.1 A/AA).
+Estado actual: **114 pruebas backend aprobadas** (`pytest`, mas 2 opt-in omitidas por defecto: Ollama real y PostgreSQL), **17 pruebas frontend** (`Vitest`) y **1 flujo E2E** (`Playwright`). El backend incluye pruebas de geometria, integracion de analisis/reportes, analisis asincrono con progreso y cancelacion, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor, respaldo/restauracion, retencion/limpieza con deduplicacion por hash y contrato de tipos con la interfaz. El frontend suma pruebas de historial de chat, navegacion de pestanas, paginacion incremental, `ErrorBoundary`, polling de tareas y cancelacion; Playwright valida el flujo de aceptacion en navegador real contra el build servido por FastAPI, la navegacion por teclado y la accesibilidad con axe (WCAG 2.1 A/AA).
 
 Cobertura funcional:
 
@@ -122,6 +122,10 @@ Las pruebas usan `fetch` falso, por lo que son deterministas y no requieren back
 - Recarga la pagina, recupera la actividad y vuelve a abrir el resultado del analisis.
 
 Ejecucion: `cd apps/frontend; npm run test:e2e` (o `.\scripts\check.ps1 -WithE2E`). En CI, el job `e2e` instala Chromium y ejecuta la prueba.
+
+### PostgreSQL (opt-in y CI)
+
+`apps/backend/tests/test_postgres.py` se ejecuta en el job `postgres` de CI contra `postgres:16` con `ARQAI_TEST_POSTGRES=1` y `DATABASE_URL=postgresql+psycopg://...`. Antes del test, CI aplica `alembic upgrade head`, `downgrade base` y `upgrade head` desde una base vacia. La prueba verifica tablas migradas, `/health/ready`, creacion de proyecto, carga de FX-01, analisis asincrono, listado de reportes, descarga XLSX e historial de tareas. En local se omite salvo que se defina `ARQAI_TEST_POSTGRES=1` con una base PostgreSQL migrada.
 
 ## 4. Ejecucion
 

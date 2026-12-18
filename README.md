@@ -27,7 +27,7 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 | 5. SketchUp | Pendiente |
 | 6. MEP | Pendiente |
 | 7. RAG y normativa | Pendiente |
-| 8. Integracion y calidad | Pendiente |
+| 8. Integracion y calidad | En curso: CI (backend, frontend, E2E y PostgreSQL), lint, formato y accesibilidad automatizada |
 
 ## Documentacion
 
@@ -175,7 +175,7 @@ OpenCode las descubre automaticamente; tambien sirven como guia si trabajas con 
 
 El prototipo del Dia 10 ya permite crear proyectos, cargar y analizar DXF (analisis asincrono con progreso y cancelacion), revisar areas/perimetros/advertencias/inventario, descargar reportes JSON/CSV/XLSX y conversar con el asistente local (ver `CHANGELOG.md` y `docs/development/FRONTEND.md`).
 
-La auditoria del 2026-12-15 identifica las brechas para convertirlo en una herramienta sostenible (CI, analisis asincrono, backups, paginacion, E2E y seguridad) y prioriza el trabajo en `docs/audit/2026-12-15-product-and-engineering-audit.md`. El avance del 2026-12-16 (acceso local seguro, readiness, request ID, limites y frontend resiliente) se resume en `docs/audit/2026-12-16-robustness-pass.md`; el analisis DXF asincrono con polling y cancelacion se documento en el ADR-0007 y las pruebas E2E/contrato de tipos en el ADR-0008.
+La auditoria del 2026-12-15 identifica las brechas para convertirlo en una herramienta sostenible (CI, analisis asincrono, backups, paginacion, E2E y seguridad) y prioriza el trabajo en `docs/audit/2026-12-15-product-and-engineering-audit.md`. El avance del 2026-12-16 (acceso local seguro, readiness, request ID, limites y frontend resiliente) se resume en `docs/audit/2026-12-16-robustness-pass.md`; el analisis DXF asincrono con polling y cancelacion se documento en el ADR-0007, las pruebas E2E/contrato de tipos en el ADR-0008, la retencion y deduplicacion en el ADR-0009, el lint/presupuesto en el ADR-0010, la accesibilidad axe en el ADR-0011 y la validacion con PostgreSQL en CI en el ADR-0012.
 
 ### Acceso local y exposicion en red
 
