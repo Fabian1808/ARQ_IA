@@ -21,6 +21,8 @@ htmlcov/
 node_modules/
 apps/frontend/dist/
 apps/frontend/.vite/
+apps/frontend/playwright-report/
+apps/frontend/test-results/
 npm-debug.log*
 
 # Datos de proyectos y archivos privados (nunca versionar)

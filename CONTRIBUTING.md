@@ -78,6 +78,7 @@ Equivale a:
 
 - Backend: `pytest`, `ruff check .`, `mypy .`.
 - Frontend: `tsc --noEmit`, `vitest run`, `vite build`.
+- E2E opcional: `.\scripts\check.ps1 -WithE2E` ejecuta Playwright contra un backend aislado con SQLite temporal; en local usa Chrome con `ARQAI_E2E_CHANNEL=chrome` o el Chromium de Playwright.
 
 Politica:
 

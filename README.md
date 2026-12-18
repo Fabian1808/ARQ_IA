@@ -158,14 +158,15 @@ OpenCode las descubre automaticamente; tambien sirven como guia si trabajas con 
 - Salud: `GET http://127.0.0.1:8000/api/v1/health`
 - Estado de IA: `GET http://127.0.0.1:8000/api/v1/ai/status`
 - Documentacion interactiva: `http://127.0.0.1:8000/docs`
-- Verificacion completa: `.\scripts\check.ps1` (84 pruebas backend + 17 frontend, Ruff, mypy, typecheck y build)
+- Verificacion completa: `.\scripts\check.ps1` (108 pruebas backend + 17 frontend, Ruff, mypy, typecheck y build)
+- Verificacion E2E opcional: `.\scripts\check.ps1 -WithE2E` (compila y ejecuta Playwright contra un servidor aislado)
 - Backend manual: `pytest`, `ruff check .`, `mypy .`
-- Frontend manual: `npm run typecheck`, `npm test`, `npm run build`
+- Frontend manual: `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`
 - Respaldo: `.\scripts\backup.ps1` y restauracion: `.\scripts\restore.ps1 <respaldo.zip> -Force` (ver `docs/development/BACKUP.md`)
 
 El prototipo del Dia 10 ya permite crear proyectos, cargar y analizar DXF (analisis asincrono con progreso y cancelacion), revisar areas/perimetros/advertencias/inventario, descargar reportes JSON/CSV/XLSX y conversar con el asistente local (ver `CHANGELOG.md` y `docs/development/FRONTEND.md`).
 
-La auditoria del 2026-12-15 identifica las brechas para convertirlo en una herramienta sostenible (CI, analisis asincrono, backups, paginacion, E2E y seguridad) y prioriza el trabajo en `docs/audit/2026-12-15-product-and-engineering-audit.md`. El avance del 2026-12-16 (acceso local seguro, readiness, request ID, limites y frontend resiliente) se resume en `docs/audit/2026-12-16-robustness-pass.md`; el analisis DXF asincrono con polling y cancelacion se documento en el ADR-0007.
+La auditoria del 2026-12-15 identifica las brechas para convertirlo en una herramienta sostenible (CI, analisis asincrono, backups, paginacion, E2E y seguridad) y prioriza el trabajo en `docs/audit/2026-12-15-product-and-engineering-audit.md`. El avance del 2026-12-16 (acceso local seguro, readiness, request ID, limites y frontend resiliente) se resume en `docs/audit/2026-12-16-robustness-pass.md`; el analisis DXF asincrono con polling y cancelacion se documento en el ADR-0007 y las pruebas E2E/contrato de tipos en el ADR-0008.
 
 ### Acceso local y exposicion en red
 

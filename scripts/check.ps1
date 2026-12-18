@@ -4,13 +4,15 @@
 #   .\scripts\check.ps1
 #   .\scripts\check.ps1 -BackendOnly
 #   .\scripts\check.ps1 -FrontendOnly
+#   .\scripts\check.ps1 -WithE2E
 #
 # Falla con codigo distinto de cero si cualquier paso falla.
 
 [CmdletBinding()]
 param(
     [switch]$BackendOnly,
-    [switch]$FrontendOnly
+    [switch]$FrontendOnly,
+    [switch]$WithE2E
 )
 
 $ErrorActionPreference = "Stop"
@@ -53,6 +55,9 @@ if ($runFrontend) {
         Invoke-Check "Frontend: typecheck" { & npm.cmd run typecheck }
         Invoke-Check "Frontend: tests" { & npm.cmd test }
         Invoke-Check "Frontend: build" { & npm.cmd run build }
+        if ($WithE2E) {
+            Invoke-Check "Frontend: e2e" { & npm.cmd run test:e2e }
+        }
     }
     finally {
         Pop-Location

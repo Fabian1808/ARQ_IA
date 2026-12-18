@@ -1,8 +1,8 @@
 # ARQ-AI - Interfaz web (Dia 10 + refuerzo 2026-12-16 + analisis asincrono 2026-12-17)
 
-**Version:** 0.3 · **Fecha:** 2026-12-17\
+**Version:** 0.4 · **Fecha:** 2026-12-17\
 **Stack:** React 19 + TypeScript 5.9 + Vite 8\
-**Pruebas:** Vitest 5 + jsdom + Testing Library (17 pruebas)
+**Pruebas:** Vitest 5 + jsdom + Testing Library (17 pruebas) y Playwright E2E (1 flujo)
 
 ## 1. Proposito
 
@@ -39,6 +39,10 @@ apps/frontend/
       App.test.tsx
       ErrorBoundary.test.tsx
       format.test.ts
+  e2e/
+    start-server.mjs    Arranca el servidor E2E aislado (SQLite y storage temporales)
+    flow.spec.ts        Flujo de aceptacion en navegador real (Playwright)
+  playwright.config.ts  Configuracion de Playwright y webServer
 ```
 
 ## 3. Comandos
@@ -51,7 +55,16 @@ npm run typecheck  # tsc --noEmit
 npm test           # Vitest, 17 pruebas
 npm run build      # typecheck + build en dist/
 npm run preview    # vista previa del build
+npm run test:e2e   # build + Playwright (requiere Chrome o Chromium)
 ```
+
+### Pruebas E2E
+
+`npm run test:e2e` compila la interfaz y ejecuta `apps/frontend/e2e/flow.spec.ts` contra un backend aislado (`scripts/e2e_server.py`) que usa SQLite y almacenamiento temporales, aplica migraciones Alembic y deshabilita la IA. El flujo crea un proyecto, carga `fx01_rect_closed_m.dxf`, espera el analisis asincrono, comprueba 20 m² / 18 m sin advertencias, descarga el XLSX, recarga y recupera la actividad y el resultado.
+
+- En local se puede usar el Chrome instalado con `$env:ARQAI_E2E_CHANNEL="chrome"`; si no, Playwright usa su Chromium (`npx playwright install chromium`).
+- El puerto por defecto es `8010` (`ARQAI_E2E_PORT` lo cambia) y Python se busca en `.venv` o en `ARQAI_PYTHON`.
+- `.\scripts\check.ps1 -WithE2E` incluye la suite E2E; el job `e2e` de CI instala Chromium y la ejecuta.
 
 ## 4. Modos de ejecucion
 
@@ -112,8 +125,9 @@ Cobertura funcional:
 - Paginacion incremental: historial y reportes muestran "Cargar mas (X de Y)" y solicitan `offset` siguiente sin duplicar entradas.
 - `ErrorBoundary`: mensaje de respaldo y copia de diagnostico al portapapeles.
 - Formato de numeros, areas, longitudes, bytes, unidades y hashes.
+- Contrato de tipos: `apps/backend/tests/test_frontend_contract.py` verifica en `pytest` que los campos de los esquemas Pydantic usados por la UI existan en `src/types.ts` y que OpenAPI exponga `202` en analisis, `POST /tasks/{task_id}/cancel` y `progress`.
 
-La validacion manual con backend real y Ollama se registro en `docs/development/ENVIRONMENT.md`.
+La validacion manual con backend real y Ollama se registro en `docs/development/ENVIRONMENT.md`. El flujo de aceptacion en navegador real se automatiza con Playwright (`e2e/flow.spec.ts`, ver ADR-0008).
 
 ## 7.1 Actividad paginada
 

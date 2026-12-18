@@ -108,6 +108,16 @@ Las integraciones con AutoCAD, Revit y SketchUp quedan condicionadas a contar co
 - **Calidad:** 84 pruebas backend aprobadas y 1 opt-in de Ollama omitida; 17 pruebas frontend aprobadas; `ruff`, `mypy`, `tsc`, Vitest y build de Vite en verde.
 - **Pendiente:** respaldos automaticos programados, E2E automatizado, PostgreSQL en CI, retencion de datos y visor geometrico; la cola es en memoria del proceso y no reanuda tareas interrumpidas.
 
-## 12. Proximo registro
+## 12. E2E Playwright y contrato de tipos (2026-12-17)
+
+- **Dependencia de desarrollo:** `@playwright/test` 1.66.1 en `apps/frontend` (instalado con `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`; en local se uso el Chrome instalado con `ARQAI_E2E_CHANNEL=chrome`).
+- **E2E:** `apps/frontend/e2e/flow.spec.ts` valida crear proyecto, cargar FX-01, esperar el analisis asincrono, comprobar 20 m² / 18 m sin advertencias, descargar XLSX, recargar y recuperar actividad/resultado. `scripts/e2e_server.py` usa SQLite y almacenamiento temporales, aplica `alembic upgrade head`, deshabilita la IA y escucha en loopback (`127.0.0.1:8010` por defecto).
+- **Contrato de tipos:** `apps/backend/tests/test_frontend_contract.py` (24 casos) verifica los campos Pydantic frente a `apps/frontend/src/types.ts` y el OpenAPI (`202` en analisis, cancelacion y `progress`).
+- **Vitest:** `vite.config.ts` limita Vitest a `src/**/*.test.{ts,tsx}` para no recoger las pruebas de Playwright en `e2e/`.
+- **CI y scripts:** job `e2e` en `.github/workflows/ci.yml` con Chromium; `scripts/check.ps1 -WithE2E` agrega la ejecucion E2E local.
+- **Calidad:** 108 pruebas backend aprobadas y 1 opt-in de Ollama omitida; 17 pruebas frontend Vitest y 1 E2E Playwright aprobadas; `ruff`, `mypy`, `tsc`, Vitest, build de Vite y E2E en verde.
+- **Pendiente:** respaldos automaticos programados, PostgreSQL en CI, retencion de datos, visor geometrico y ESLint/Prettier en frontend.
+
+## 13. Proximo registro
 
 Al iniciar la Fase 2 se registraran los planos DXF reales anonimizados, la ampliacion de la regresion geometrica, el visor de geometria y las pruebas de aceptacion con usuarios. Tambien se revisara la conveniencia de instalar PostgreSQL nativo.

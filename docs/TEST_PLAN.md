@@ -10,7 +10,7 @@
 | Unitarias | Area, perimetro, conversion de unidades, validacion de esquemas, extensiones, permisos, reportes, formateo | pytest, Vitest |
 | Integracion | API + base de datos, procesador DXF, almacenamiento, proveedor IA local, flujos de interfaz | pytest + httpx, Testing Library |
 | Regresion | Fixtures DXF de referencia con resultados esperados revisados manualmente | pytest + archivos en `tests/fixtures/` |
-| Aceptacion | Criterios del MVP (Master Plan §21.4) | pytest, Vitest y validacion manual del flujo |
+| Aceptacion | Criterios del MVP (Master Plan §21.4) | pytest, Vitest, Playwright y validacion manual del flujo |
 
 Toda prueba debe declarar su resultado esperado con tolerancia numerica explicita. La tolerancia por defecto para comparaciones geometricas sera `1e-6` en unidades del dibujo, salvo indicacion contraria en la fixture.
 
@@ -40,7 +40,7 @@ Notas sobre fixtures:
 
 ## 3. Pruebas unitarias y de integracion implementadas (Fase 1, Dias 6-10 + refuerzo 2026-12-16)
 
-Estado actual: **84 pruebas backend aprobadas** (`pytest`, mas 1 de integracion real con Ollama omitida por defecto) y **17 pruebas frontend** (`Vitest`). El backend incluye pruebas de geometria, integracion de analisis/reportes, analisis asincrono con progreso y cancelacion, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor y respaldo/restauracion. El frontend suma pruebas de historial de chat, navegacion de pestanas, paginacion incremental, `ErrorBoundary`, polling de tareas y cancelacion.
+Estado actual: **108 pruebas backend aprobadas** (`pytest`, mas 1 de integracion real con Ollama omitida por defecto), **17 pruebas frontend** (`Vitest`) y **1 flujo E2E** (`Playwright`). El backend incluye pruebas de geometria, integracion de analisis/reportes, analisis asincrono con progreso y cancelacion, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor, respaldo/restauracion y contrato de tipos con la interfaz. El frontend suma pruebas de historial de chat, navegacion de pestanas, paginacion incremental, `ErrorBoundary`, polling de tareas y cancelacion; Playwright valida el flujo de aceptacion en navegador real contra el build servido por FastAPI.
 
 Cobertura funcional:
 
@@ -67,6 +67,7 @@ Cobertura funcional:
 - Analisis asincrono (`apps/backend/tests/test_async_analysis.py`): `POST /files/{id}/analyze` responde `202` con `pending`/`queued` y la tarea termina en segundo plano con `progress = "done"`, `report_id` y auditoria `dxf.analysis_queued`/`dxf.analyzed`/`report.generated`; un fallo en segundo plano deja `failed` sin reportes ni archivos parciales; la cancelacion de una tarea en ejecucion pasa por `cancelling` y termina en `cancelled` sin reportes, con `task_runs` cerrado y auditoria `task.cancel_requested`/`task.cancelled`; la cancelacion de una tarea `pending` es inmediata; cancelar una tarea terminada devuelve `409 conflict`.
 - Asistente: el alias `AI_PROVIDER=ollama` es aceptado y el semaforo devuelve 503 `ai_busy` (con auditoria `assistant.chat_busy`) cuando todas las ranuras estan ocupadas.
 - Respaldo y restauracion (`apps/backend/tests/test_backup_restore.py`): ida y vuelta con SQLite en WAL y archivos de proyecto, manifiesto con SHA-256, omision de sidecars, negativa sin `--force`, respaldo previo en `pre-restore/`, deteccion de checksum manipulado, rutas con `..` y archivos no declarados, advertencia para PostgreSQL, rechazo de salida dentro de `data/` y flujo CLI.
+- Contrato de tipos (`apps/backend/tests/test_frontend_contract.py`): cada campo de los esquemas Pydantic usados por la UI existe en `apps/frontend/src/types.ts`; OpenAPI expone `202` en `POST /files/{file_id}/analyze`, `POST /tasks/{task_id}/cancel` y `progress` en `TaskResponse`.
 
 ### Asistente IA (Dia 9)
 
@@ -107,6 +108,17 @@ Las pruebas usan `fetch` falso, por lo que son deterministas y no requieren back
 - Paginacion incremental: "Cargar mas (2 de 3)" en analisis y "Cargar mas reportes (1 de 2)" solicitan `offset` y agregan las entradas nuevas.
 - `ErrorBoundary`: render de respaldo, detalle tecnico y copia de diagnostico al portapapeles.
 - Formato local de numeros, areas, longitudes, bytes, unidades y hashes.
+
+### Flujo E2E (Playwright)
+
+`apps/frontend/e2e/flow.spec.ts` se ejecuta contra el build servido por FastAPI y un servidor aislado (`scripts/e2e_server.py`) con SQLite y almacenamiento temporales, migraciones aplicadas e IA deshabilitada:
+
+- Crea un proyecto desde la interfaz, carga `tests/fixtures/dxf/fx01_rect_closed_m.dxf` y espera el analisis asincrono.
+- Comprueba 20 m², 18 m y ausencia de advertencias.
+- Descarga el reporte XLSX y verifica la extension.
+- Recarga la pagina, recupera la actividad y vuelve a abrir el resultado del analisis.
+
+Ejecucion: `cd apps/frontend; npm run test:e2e` (o `.\scripts\check.ps1 -WithE2E`). En CI, el job `e2e` instala Chromium y ejecuta la prueba.
 
 ## 4. Ejecucion
 

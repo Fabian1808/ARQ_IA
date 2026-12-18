@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y corregido (2026-12-17 - E2E Playwright, contrato de tipos y CI ampliada)
+
+- **E2E automatizado (P1-4):** `apps/frontend/e2e/flow.spec.ts` con Playwright valida el flujo real en navegador contra el build servido por FastAPI: crear proyecto, cargar `fx01_rect_closed_m.dxf`, esperar el analisis asincrono, comprobar 20 m² / 18 m sin advertencias, descargar el reporte XLSX, recargar y recuperar actividad/resultado.
+- **Servidor E2E aislado:** `scripts/e2e_server.py` crea SQLite y almacenamiento temporales, aplica `alembic upgrade head`, deshabilita IA y no lee ni modifica `data/` ni `.env`; `apps/frontend/e2e/start-server.mjs` lo arranca desde Playwright (`playwright.config.ts`).
+- **Contrato de tipos (P1-3):** `apps/backend/tests/test_frontend_contract.py` comprueba que los campos de los esquemas Pydantic usados por la UI existan en `apps/frontend/src/types.ts` y que OpenAPI exponga `202` en analisis, `POST /tasks/{task_id}/cancel` y `progress`.
+- **CI y scripts:** nuevo job `e2e` en `.github/workflows/ci.yml` (Python 3.13, Node 22, Chromium y `npm run test:e2e`); `npm run test:e2e` compila y ejecuta Playwright; `scripts/check.ps1 -WithE2E` agrega la verificacion E2E opcional; `.gitignore` excluye `playwright-report/` y `test-results/`.
+- **Pruebas:** 108 pruebas backend aprobadas (+1 opt-in de Ollama omitida), 17 pruebas frontend Vitest y 1 E2E Playwright aprobadas.
+- **Documentacion:** ADR-0008 y actualizacion de `FRONTEND.md`, `TEST_PLAN.md`, `ENVIRONMENT.md`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `INDEX.md`, `tests/README.md` y `audit/2026-12-16-robustness-pass.md`.
+
 ### Añadido y corregido (2026-12-17 - Analisis DXF asincrono, progreso y cancelacion)
 
 - **Cola de analisis en proceso (P0-2):** `app/services/analysis_jobs.py` (`AnalysisJobRunner`) ejecuta los analisis DXF en un `ThreadPoolExecutor` acotado por `ANALYSIS_MAX_WORKERS` (2 por defecto), con sesion SQLAlchemy propia por trabajo y apagado ordenado en el `lifespan`.

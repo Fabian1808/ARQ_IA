@@ -20,8 +20,8 @@ Resultado verificado: **79 pruebas backend aprobadas** (mas 1 opt-in de Ollama o
 | P0-4 | Sin respaldo ni restauracion | **Cerrado** | `scripts/backup.ps1`, `scripts/restore.ps1` y `scripts/backup_restore.py`: ZIP con `manifest.json`, SHA-256 por archivo, copia SQLite en linea, validacion completa, respaldo previo y guia `docs/development/BACKUP.md` |
 | P1-1 | Actividad truncada sin paginacion | **Cerrado** | Historial y reportes cargan 20 entradas y ofrecen "Cargar mas (X de Y)" con `limit`/`offset`; contadores con `total` del backend |
 | P1-2 | Chat pierde el hilo al recargar | **Cerrado** | Restauracion desde `/chat/history`, `conversation_id` en `localStorage` y boton "Nueva conversacion" |
-| P1-3 | Contratos TypeScript manuales | **Pendiente** | Sin generacion desde OpenAPI |
-| P1-4 | Sin E2E automatizado | **Pendiente** | Sin Playwright; se conserva validacion manual/opt-in |
+| P1-3 | Contratos TypeScript manuales | **Cerrado** | Prueba de contrato `apps/backend/tests/test_frontend_contract.py`: cada campo Pydantic usado por la UI debe existir en `apps/frontend/src/types.ts`; tambien verifica OpenAPI (`202` de analisis, cancelacion y `progress`) |
+| P1-4 | Sin E2E automatizado | **Cerrado** | Playwright (`apps/frontend/e2e/flow.spec.ts`) contra build + SQLite temporal + proveedor falso; servidor aislado `scripts/e2e_server.py`, job `e2e` en CI y `check.ps1 -WithE2E` |
 | P1-5 | PostgreSQL no validado | **Pendiente** | Sin servicio Postgres en CI |
 | P1-6 | Sin lint de frontend | **Pendiente** | Solo `tsc`; sin ESLint/Prettier |
 | P1-7 | Observabilidad minima | **Cerrado** | `X-Request-ID` en respuestas y errores, log de acceso con duracion, `/health/live` y `/health/ready` con DB/storage |
@@ -85,7 +85,7 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 ## 5. Siguientes pasos recomendados
 
 1. **P0-2 completo:** cerrado el 2026-12-17 con la cola en proceso, polling y cancelacion (ver seccion 6 y ADR-0007).
-2. **P1-4 / P1-5:** E2E con Playwright y validacion de migraciones en PostgreSQL dentro de CI.
+2. **P1-5:** validacion de migraciones en PostgreSQL dentro de CI.
 3. **P2-6:** visor 2D de solo lectura para revisar contornos y advertencias sin confiar solo en la tabla.
 4. **Operacion:** programar respaldos automaticos (Programador de tareas), politica de retencion/limpieza y respaldo de PostgreSQL con `pg_dump`.
 5. **Seguridad de red:** definir si la UI atendera equipos remotos; en ese caso agregar manejo de token en el cliente y descargas autenticadas.
@@ -98,3 +98,11 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 - **Verificacion:** 84 pruebas backend aprobadas (+1 opt-in de Ollama omitida), 17 pruebas frontend aprobadas, `ruff`, `mypy`, `tsc` y build de Vite en verde.
 - **Documentacion:** ADR-0007, `API.md`, `ARCHITECTURE.md`, `DATA_MODEL.md`, `FRONTEND.md`, `TEST_PLAN.md`, `ENVIRONMENT.md`, `README.md`, `AGENTS.md`, `INDEX.md`, `CHANGELOG.md` y `.env.example` actualizados.
 - **Limite conocido:** la cola vive en la memoria del proceso; con varios procesos Uvicorn cada uno tendria su propia cola y la cancelacion solo alcanza al proceso que ejecuta la tarea. Las tareas interrumpidas por un reinicio se marcan como `failed` (`interrupted`) y no se reanudan.
+
+## 7. Actualizacion 2026-12-17 - E2E Playwright y contrato de tipos (P1-3, P1-4)
+
+- **E2E:** `apps/frontend/e2e/flow.spec.ts` con Playwright valida crear proyecto, cargar FX-01, esperar el analisis asincrono, comprobar 20 m² / 18 m sin advertencias, descargar XLSX, recargar y recuperar actividad/resultado. `scripts/e2e_server.py` usa SQLite y almacenamiento temporales, aplica migraciones y deshabilita IA; no toca `data/` ni `.env`.
+- **Contrato de tipos:** `apps/backend/tests/test_frontend_contract.py` (24 casos) verifica que los campos de los esquemas Pydantic existan en `apps/frontend/src/types.ts` y que OpenAPI exponga `202` en analisis, `POST /tasks/{task_id}/cancel` y `progress`.
+- **CI y scripts:** job `e2e` en `.github/workflows/ci.yml` (Chromium + `npm run test:e2e`); `scripts/check.ps1 -WithE2E` ejecuta la suite E2E de forma opcional; `.gitignore` excluye `playwright-report/` y `test-results/`.
+- **Verificacion:** 108 pruebas backend aprobadas (+1 opt-in de Ollama omitida), 17 pruebas frontend Vitest y 1 E2E Playwright aprobadas; `ruff`, `mypy`, `tsc`, Vitest, build de Vite y E2E en verde.
+- **Documentacion:** ADR-0008, `FRONTEND.md`, `TEST_PLAN.md`, `ENVIRONMENT.md`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `INDEX.md` y `CHANGELOG.md`.

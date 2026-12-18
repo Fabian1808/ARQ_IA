@@ -8,6 +8,7 @@ Este directorio contiene los recursos de prueba **transversales**. Las pruebas d
 | --- | --- |
 | `apps/backend/tests/` | Pruebas pytest de API, servicios, geometria, reportes y asistente |
 | `apps/frontend/src/test/` | Pruebas Vitest de UI y formateo |
+| `apps/frontend/e2e/` | Flujo E2E Playwright contra build y servidor aislado |
 | `tests/fixtures/dxf/` | Fixtures DXF deterministas FX-01..FX-10 |
 | `tests/integration/` | Reservado para pruebas que crucen apps/paquetes (hoy sin casos) |
 | `tests/regression/` | Reservado para regresion con planos reales anonimizados |
@@ -34,8 +35,14 @@ Las carpetas reservadas solo contienen `.gitkeep`: no son funcionalidad implemen
 # Frontend
 cd apps\frontend; npm test
 
+# E2E (compila y usa servidor aislado)
+cd apps\frontend; $env:ARQAI_E2E_CHANNEL="chrome"; npm run test:e2e
+
 # Todo
 .\scripts\check.ps1
+
+# Todo + E2E
+.\scripts\check.ps1 -WithE2E
 ```
 
 ## Politica
