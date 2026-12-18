@@ -25,7 +25,7 @@ Resultado verificado: **79 pruebas backend aprobadas** (mas 1 opt-in de Ollama o
 | P1-5 | PostgreSQL no validado | **Pendiente** | Sin servicio Postgres en CI |
 | P1-6 | Sin lint de frontend | **Pendiente** | Solo `tsc`; sin ESLint/Prettier |
 | P1-7 | Observabilidad minima | **Cerrado** | `X-Request-ID` en respuestas y errores, log de acceso con duracion, `/health/live` y `/health/ready` con DB/storage |
-| P1-8 | Crecimiento sin control | **Pendiente** | Sin politica de retencion/limpieza |
+| P1-8 | Crecimiento sin control | **Cerrado** | Deduplicacion por hash en la carga (`file.deduplicated`), politica `RETENTION_DAYS`/`RETENTION_KEEP_LATEST`, `app/services/retention.py` con plan/aplicacion y auditoria `retention.cleanup`, y `scripts/cleanup.py`/`cleanup.ps1` con simulacion por defecto y confirmacion `CONFIRMAR` (ADR-0009, `docs/development/RETENTION.md`) |
 | P1-9 | Chat sin control de concurrencia | **Cerrado** | Semaforo (`AI_MAX_CONCURRENT_REQUESTS`), espera acotada (`AI_QUEUE_TIMEOUT_SECONDS`), 503 `ai_busy` y auditoria `assistant.chat_busy` |
 | P1-10 | Accesibilidad no automatizada | **Parcial** | Pestanas con `aria-controls`, foco, flechas/Home/End y pruebas; falta auditoria axe |
 | P2-10 | Sin error boundary en React | **Cerrado** | `ErrorBoundary` con recarga y copia de diagnostico; pruebas en Vitest |
@@ -87,7 +87,7 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 1. **P0-2 completo:** cerrado el 2026-12-17 con la cola en proceso, polling y cancelacion (ver seccion 6 y ADR-0007).
 2. **P1-5:** validacion de migraciones en PostgreSQL dentro de CI.
 3. **P2-6:** visor 2D de solo lectura para revisar contornos y advertencias sin confiar solo en la tabla.
-4. **Operacion:** programar respaldos automaticos (Programador de tareas), politica de retencion/limpieza y respaldo de PostgreSQL con `pg_dump`.
+4. **Operacion:** programar respaldos automaticos (Programador de tareas) y limpieza periodica (`scripts/cleanup.ps1`), y respaldar PostgreSQL con `pg_dump`; la politica de retencion y deduplicacion por hash ya esta implementada (ADR-0009).
 5. **Seguridad de red:** definir si la UI atendera equipos remotos; en ese caso agregar manejo de token en el cliente y descargas autenticadas.
 
 ## 6. Actualizacion 2026-12-17 - cierre de P0-2 (analisis asincrono)
@@ -106,3 +106,11 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 - **CI y scripts:** job `e2e` en `.github/workflows/ci.yml` (Chromium + `npm run test:e2e`); `scripts/check.ps1 -WithE2E` ejecuta la suite E2E de forma opcional; `.gitignore` excluye `playwright-report/` y `test-results/`.
 - **Verificacion:** 108 pruebas backend aprobadas (+1 opt-in de Ollama omitida), 17 pruebas frontend Vitest y 1 E2E Playwright aprobadas; `ruff`, `mypy`, `tsc`, Vitest, build de Vite y E2E en verde.
 - **Documentacion:** ADR-0008, `FRONTEND.md`, `TEST_PLAN.md`, `ENVIRONMENT.md`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `INDEX.md` y `CHANGELOG.md`.
+
+## 8. Actualizacion 2026-12-17 - Retencion, limpieza y deduplicacion (P1-8)
+
+- **Deduplicacion por hash:** subir el mismo DXF (mismo SHA-256) en un proyecto reutiliza el registro existente con respuesta `201` y el mismo `id`, sin duplicar `originals/`, `working/` ni `manifests/`; se audita `file.deduplicated`. El mismo contenido en otro proyecto crea un registro independiente.
+- **Retencion:** `RETENTION_DAYS=30` y `RETENTION_KEEP_LATEST=1` en `.env.example`; `app/services/retention.py` planifica sin tocar datos y aplica eliminando tareas `analyze_dxf` terminales antiguas, sus reportes y archivos JSON/CSV/XLSX, ademas de huerfanos y `.upload-*.tmp` antiguos. Conserva los ultimos `RETENTION_KEEP_LATEST` analisis por archivo, `originals/`, manifiestos y proyectos; limpia `chat_messages.context_task_id` y audita `retention.cleanup`.
+- **Comando:** `scripts/cleanup.py` y `scripts/cleanup.ps1` simulan por defecto; `--apply` pide `CONFIRMAR`, `--yes` omite la confirmacion, `--json` devuelve resultado estructurado y se pueden sobrescribir `--days`, `--keep-latest`, `--database-url` y `--storage-root`.
+- **Verificacion:** 114 pruebas backend aprobadas (+1 opt-in de Ollama omitida), 17 pruebas frontend Vitest y 1 E2E Playwright aprobadas; `ruff`, `mypy`, `tsc`, Vitest, build de Vite y E2E en verde.
+- **Documentacion:** ADR-0009, `docs/development/RETENTION.md`, `API.md`, `TEST_PLAN.md`, `ENVIRONMENT.md`, `README.md`, `AGENTS.md`, `INDEX.md` y `CHANGELOG.md`.

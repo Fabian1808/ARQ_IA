@@ -7,6 +7,7 @@ from pathlib import Path
 from app.models import AuditEvent, FileVersion, StoredFile
 from conftest import get_state, make_dxf_bytes, sha256_of
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 
 def _upload(client: TestClient, project_id: str, filename: str, content: bytes):
@@ -136,24 +137,48 @@ def test_upload_sanitizes_path_traversal_filename(client: TestClient, project_id
     assert not (project_dir.parent.parent / "evil.dxf").exists()
 
 
-def test_upload_same_file_twice_creates_two_records_and_preserves_originals(
+def test_upload_same_file_twice_reuses_record_by_hash(
     client: TestClient, project_id: str
 ) -> None:
     content = make_dxf_bytes()
     first = _upload(client, project_id, "plano.dxf", content)
-    second = _upload(client, project_id, "plano.dxf", content)
+    second = _upload(client, project_id, "copia.dxf", content)
 
     assert first.status_code == 201 and second.status_code == 201
     first_body, second_body = first.json(), second.json()
-    assert first_body["id"] != second_body["id"]
+    assert first_body["id"] == second_body["id"]
     assert first_body["sha256"] == second_body["sha256"] == sha256_of(content)
 
     listed = client.get(f"/api/v1/projects/{project_id}/files").json()
-    assert listed["total"] == 2
+    assert listed["total"] == 1
 
     project_dir = get_state(client).storage.project_dir(uuid.UUID(project_id))
-    assert (project_dir / "originals" / f"{first_body['id']}.dxf").read_bytes() == content
-    assert (project_dir / "originals" / f"{second_body['id']}.dxf").read_bytes() == content
+    originals = list((project_dir / "originals").iterdir())
+    assert len(originals) == 1
+    assert originals[0].name == f"{first_body['id']}.dxf"
+    assert originals[0].read_bytes() == content
+
+    with get_state(client).session_factory() as session:
+        actions = list(
+            session.scalars(
+                select(AuditEvent.action).where(AuditEvent.action == "file.deduplicated")
+            )
+        )
+    assert actions == ["file.deduplicated"]
+
+
+def test_upload_same_file_in_another_project_creates_new_record(
+    client: TestClient, project_id: str
+) -> None:
+    content = make_dxf_bytes()
+    first = _upload(client, project_id, "plano.dxf", content)
+    other = client.post("/api/v1/projects", json={"name": "Otro proyecto"})
+    assert other.status_code == 201
+    second = _upload(client, other.json()["id"], "plano.dxf", content)
+
+    assert first.status_code == 201 and second.status_code == 201
+    assert first.json()["id"] != second.json()["id"]
+    assert first.json()["sha256"] == second.json()["sha256"] == sha256_of(content)
 
 
 def test_get_unknown_file_returns_404(client: TestClient) -> None:

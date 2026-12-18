@@ -40,7 +40,7 @@ Notas sobre fixtures:
 
 ## 3. Pruebas unitarias y de integracion implementadas (Fase 1, Dias 6-10 + refuerzo 2026-12-16)
 
-Estado actual: **108 pruebas backend aprobadas** (`pytest`, mas 1 de integracion real con Ollama omitida por defecto), **17 pruebas frontend** (`Vitest`) y **1 flujo E2E** (`Playwright`). El backend incluye pruebas de geometria, integracion de analisis/reportes, analisis asincrono con progreso y cancelacion, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor, respaldo/restauracion y contrato de tipos con la interfaz. El frontend suma pruebas de historial de chat, navegacion de pestanas, paginacion incremental, `ErrorBoundary`, polling de tareas y cancelacion; Playwright valida el flujo de aceptacion en navegador real contra el build servido por FastAPI.
+Estado actual: **114 pruebas backend aprobadas** (`pytest`, mas 1 de integracion real con Ollama omitida por defecto), **17 pruebas frontend** (`Vitest`) y **1 flujo E2E** (`Playwright`). El backend incluye pruebas de geometria, integracion de analisis/reportes, analisis asincrono con progreso y cancelacion, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor, respaldo/restauracion, retencion/limpieza con deduplicacion por hash y contrato de tipos con la interfaz. El frontend suma pruebas de historial de chat, navegacion de pestanas, paginacion incremental, `ErrorBoundary`, polling de tareas y cancelacion; Playwright valida el flujo de aceptacion en navegador real contra el build servido por FastAPI.
 
 Cobertura funcional:
 
@@ -68,6 +68,7 @@ Cobertura funcional:
 - Asistente: el alias `AI_PROVIDER=ollama` es aceptado y el semaforo devuelve 503 `ai_busy` (con auditoria `assistant.chat_busy`) cuando todas las ranuras estan ocupadas.
 - Respaldo y restauracion (`apps/backend/tests/test_backup_restore.py`): ida y vuelta con SQLite en WAL y archivos de proyecto, manifiesto con SHA-256, omision de sidecars, negativa sin `--force`, respaldo previo en `pre-restore/`, deteccion de checksum manipulado, rutas con `..` y archivos no declarados, advertencia para PostgreSQL, rechazo de salida dentro de `data/` y flujo CLI.
 - Contrato de tipos (`apps/backend/tests/test_frontend_contract.py`): cada campo de los esquemas Pydantic usados por la UI existe en `apps/frontend/src/types.ts`; OpenAPI expone `202` en `POST /files/{file_id}/analyze`, `POST /tasks/{task_id}/cancel` y `progress` en `TaskResponse`.
+- Carga deduplicada y retencion (`apps/backend/tests/test_files.py`, `apps/backend/tests/test_retention.py`): subir dos veces el mismo DXF en un proyecto reutiliza el registro por SHA-256 (auditoria `file.deduplicated`); en otro proyecto crea uno nuevo. La planificacion de limpieza no modifica nada; al aplicar elimina tareas/reportes antiguos mas alla de los ultimos `RETENTION_KEEP_LATEST` por archivo, limpia `context_task_id` del chat, registra `retention.cleanup`, borra archivos de reporte y huerfanos/temporales antiguos sin tocar `originals/`; la CLI exige `CONFIRMAR` (o `--yes`) y soporta dry-run y salida JSON.
 
 ### Asistente IA (Dia 9)
 

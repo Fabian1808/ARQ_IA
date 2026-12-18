@@ -118,6 +118,16 @@ Las integraciones con AutoCAD, Revit y SketchUp quedan condicionadas a contar co
 - **Calidad:** 108 pruebas backend aprobadas y 1 opt-in de Ollama omitida; 17 pruebas frontend Vitest y 1 E2E Playwright aprobadas; `ruff`, `mypy`, `tsc`, Vitest, build de Vite y E2E en verde.
 - **Pendiente:** respaldos automaticos programados, PostgreSQL en CI, retencion de datos, visor geometrico y ESLint/Prettier en frontend.
 
-## 13. Proximo registro
+## 13. Retencion, limpieza y deduplicacion por hash (2026-12-17)
+
+- **Nuevas variables en `.env.example`:** `RETENTION_DAYS=30` y `RETENTION_KEEP_LATEST=1`.
+- **Deduplicacion:** `POST /projects/{id}/files` reutiliza el registro existente si el proyecto ya tiene un archivo con el mismo SHA-256 (mismo `201` e `id`), descarta el temporal y audita `file.deduplicated`; no duplica `originals/`, `working/` ni `manifests/`.
+- **Retencion:** `app/services/retention.py` con `plan_cleanup` (dry-run) y `apply_cleanup`; conserva los ultimos `RETENTION_KEEP_LATEST` analisis por archivo, elimina tareas/reportes antiguos y sus archivos JSON/CSV/XLSX, limpia `chat_messages.context_task_id`, borra huerfanos y `.upload-*.tmp` antiguos y registra auditoria `retention.cleanup`. Nunca toca `originals/` ni manifiestos.
+- **Scripts:** `scripts/cleanup.py` y `scripts/cleanup.ps1` (simulacion por defecto; `--apply` pide `CONFIRMAR`; `--yes`, `--json`, `--days`, `--keep-latest`, `--database-url` y `--storage-root`).
+- **Pruebas:** 114 pruebas backend aprobadas y 1 opt-in de Ollama omitida; 17 pruebas frontend Vitest y 1 E2E Playwright aprobadas; `ruff`, `mypy`, `tsc`, Vitest, build de Vite y E2E en verde.
+- **Documentacion:** ADR-0009, `docs/development/RETENTION.md`, `API.md`, `TEST_PLAN.md`, `README.md`, `AGENTS.md`, `INDEX.md`, `CHANGELOG.md` y auditoria de robustez.
+- **Pendiente:** respaldos automaticos programados, PostgreSQL en CI, visor geometrico, ESLint/Prettier y CRUD de proyectos/archivos.
+
+## 14. Proximo registro
 
 Al iniciar la Fase 2 se registraran los planos DXF reales anonimizados, la ampliacion de la regresion geometrica, el visor de geometria y las pruebas de aceptacion con usuarios. Tambien se revisara la conveniencia de instalar PostgreSQL nativo.

@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     analysis_max_overlap_edges: int = 20000
     analysis_max_workers: int = 2
 
+    # Retencion de analisis/reportes antiguos (scripts/cleanup.py).
+    retention_days: int = 30
+    retention_keep_latest: int = 1
+
     @property
     def max_upload_bytes(self) -> int:
         """Limite de carga expresado en bytes."""

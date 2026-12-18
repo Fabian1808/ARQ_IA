@@ -63,6 +63,31 @@ def upload_file(
         validate_file_content(tmp_path, extension)
         sha256 = hasher.hexdigest()
 
+        existing = db.scalar(
+            select(StoredFile)
+            .where(StoredFile.project_id == project.id, StoredFile.sha256 == sha256)
+            .order_by(StoredFile.created_at.asc(), StoredFile.id.asc())
+            .limit(1)
+        )
+        if existing is not None:
+            tmp_path.unlink(missing_ok=True)
+            record_audit_event(
+                db,
+                action="file.deduplicated",
+                entity_type="file",
+                entity_id=str(existing.id),
+                project_id=project.id,
+                details={"filename": filename, "sha256": sha256, "size_bytes": size_bytes},
+            )
+            db.commit()
+            logger.info(
+                "Carga duplicada reutiliza archivo id=%s proyecto=%s sha256=%s",
+                existing.id,
+                project.id,
+                sha256,
+            )
+            return existing
+
         file_id = uuid.uuid4()
         stored_name = f"{file_id}{extension}"
         original_path = storage.project_path(project_id, "originals", stored_name)

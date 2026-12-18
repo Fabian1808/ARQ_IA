@@ -41,6 +41,8 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 - [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) - Modelo de datos implementado.
 - [`docs/development/ENVIRONMENT.md`](docs/development/ENVIRONMENT.md) - Registro del entorno y versiones detectadas.
 - [`docs/development/FRONTEND.md`](docs/development/FRONTEND.md) - Interfaz web: estructura, flujo y pruebas.
+- [`docs/development/BACKUP.md`](docs/development/BACKUP.md) - Respaldo y restauracion de `data/`.
+- [`docs/development/RETENTION.md`](docs/development/RETENTION.md) - Retencion, limpieza con confirmacion y deduplicacion por hash.
 - [`docs/decisions/`](docs/decisions/) - Registro de decisiones de arquitectura (ADR).
 - [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) - Estrategia de pruebas y fixtures DXF de referencia.
 - [`docs/audit/2026-12-15-product-and-engineering-audit.md`](docs/audit/2026-12-15-product-and-engineering-audit.md) - Auditoria, riesgos y hoja de ruta.
@@ -53,7 +55,7 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 apps/backend/         Backend FastAPI: api, services, schemas, models, core y tests
 apps/frontend/        Interfaz web React 19 + TypeScript + Vite
 packages/             Paquetes reutilizables: dominio, contratos, geometria, documentos, reportes, IA
-scripts/              Automatizacion: setup, dev, check y demo
+scripts/              Automatizacion: setup, dev, check, respaldo/restauracion, limpieza y demo
 agents/               Futuros agentes por dominio (fase 2+; hoy andamiaje)
 integrations/         Futuros adaptadores AutoCAD/DXF, Revit y SketchUp (fase 3+)
 infrastructure/       Docker, migraciones Alembic y generador de fixtures
@@ -94,6 +96,13 @@ Verificar todo antes de entregar:
 
 ```powershell
 .\scripts\check.ps1
+```
+
+Simular o aplicar limpieza de analisis/reportes antiguos (ver `docs/development/RETENTION.md`):
+
+```powershell
+.\scripts\cleanup.ps1              # simulacion
+.\scripts\cleanup.ps1 -Apply       # pide confirmacion CONFIRMAR
 ```
 
 ### Paso a paso manual
@@ -158,7 +167,7 @@ OpenCode las descubre automaticamente; tambien sirven como guia si trabajas con 
 - Salud: `GET http://127.0.0.1:8000/api/v1/health`
 - Estado de IA: `GET http://127.0.0.1:8000/api/v1/ai/status`
 - Documentacion interactiva: `http://127.0.0.1:8000/docs`
-- Verificacion completa: `.\scripts\check.ps1` (108 pruebas backend + 17 frontend, Ruff, mypy, typecheck y build)
+- Verificacion completa: `.\scripts\check.ps1` (114 pruebas backend + 17 frontend, Ruff, mypy, typecheck y build)
 - Verificacion E2E opcional: `.\scripts\check.ps1 -WithE2E` (compila y ejecuta Playwright contra un servidor aislado)
 - Backend manual: `pytest`, `ruff check .`, `mypy .`
 - Frontend manual: `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`

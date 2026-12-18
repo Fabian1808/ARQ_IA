@@ -37,6 +37,7 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | [`docs/decisions/0006-acceso-local-seguro-y-robustez.md`](decisions/0006-acceso-local-seguro-y-robustez.md) | Acceso local, token opcional, observabilidad y limites |
 | [`docs/decisions/0007-analisis-dxf-asincrono.md`](decisions/0007-analisis-dxf-asincrono.md) | Analisis DXF asincrono en proceso, progreso y cancelacion |
 | [`docs/decisions/0008-e2e-playwright-y-contrato-tipos.md`](decisions/0008-e2e-playwright-y-contrato-tipos.md) | E2E con Playwright, servidor aislado y contrato de tipos |
+| [`docs/decisions/0009-retencion-limpieza-deduplicacion.md`](decisions/0009-retencion-limpieza-deduplicacion.md) | Retencion, limpieza controlada y deduplicacion por hash |
 
 ### API y datos
 
@@ -53,6 +54,7 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | [`docs/development/ENVIRONMENT.md`](development/ENVIRONMENT.md) | Versiones validadas, decisiones de entorno y registro por dia |
 | [`docs/development/FRONTEND.md`](development/FRONTEND.md) | Estructura de la UI, modos de ejecucion, flujos y pruebas |
 | [`docs/development/BACKUP.md`](development/BACKUP.md) | Respaldo y restauracion verificable de `data/`, limites y pruebas |
+| [`docs/development/RETENTION.md`](development/RETENTION.md) | Retencion, limpieza con confirmacion y deduplicacion por hash |
 | [`docs/TEST_PLAN.md`](TEST_PLAN.md) | Estrategia, fixtures FX-01..FX-10, casos y validacion manual |
 | [`CONTRIBUTING.md`](../CONTRIBUTING.md) | Entorno, convenciones, flujo de cambio y donde agregar codigo |
 | [`AGENTS.md`](../AGENTS.md) | Reglas para agentes de IA y colaboradores |

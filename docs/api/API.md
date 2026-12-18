@@ -116,8 +116,9 @@ Validaciones aplicadas:
 4. Tamano maximo `MAX_UPLOAD_MB` (413 si se supera) y archivo no vacio (422).
 5. Contenido real validado con `ezdxf` (422 si no es un DXF ASCII valido; el DXF binario se rechaza con indicacion de guardar como ASCII).
 6. SHA-256 calculado durante la carga.
-7. Original almacenado en `originals/<file_id>.dxf`; copia de trabajo en `working/<file_id>.dxf`; manifiesto en `manifests/<file_id>.json`.
-8. Se registran `files`, `file_versions` (version 1) y un evento `audit_events` (`file.uploaded`).
+7. **Deduplicacion por hash:** si el proyecto ya tiene un archivo con el mismo SHA-256, se reutiliza ese registro (misma respuesta `201`, mismo `id`), se descarta el temporal y se registra `file.deduplicated`; no se crea otra copia. El mismo contenido en otro proyecto crea un registro nuevo.
+8. Original almacenado en `originals/<file_id>.dxf`; copia de trabajo en `working/<file_id>.dxf`; manifiesto en `manifests/<file_id>.json`.
+9. Se registran `files`, `file_versions` (version 1) y un evento `audit_events` (`file.uploaded` o `file.deduplicated`).
 
 Respuesta 201:
 

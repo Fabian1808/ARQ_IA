@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y corregido (2026-12-17 - Retencion, limpieza y deduplicacion por hash)
+
+- **Deduplicacion por hash (P1-8):** `POST /api/v1/projects/{project_id}/files` reutiliza el registro existente si el proyecto ya tiene un archivo con el mismo SHA-256 (misma respuesta `201`, mismo `id`), descarta el temporal y audita `file.deduplicated`; no crea otra copia en `originals/`, `working/` ni `manifests/`. El mismo contenido en otro proyecto crea un registro independiente.
+- **Politica de retencion:** nuevas variables `RETENTION_DAYS=30` y `RETENTION_KEEP_LATEST=1` en `.env.example`. `app/services/retention.py` separa `plan_cleanup` (solo lectura) de `apply_cleanup`; conserva los ultimos `RETENTION_KEEP_LATEST` analisis por archivo, elimina tareas `analyze_dxf` terminales antiguas con sus reportes y archivos JSON/CSV/XLSX, limpia `chat_messages.context_task_id`, borra huerfanos y temporales `.upload-*.tmp` antiguos y registra auditoria `retention.cleanup`; nunca toca `originals/` ni manifiestos.
+- **Comando de limpieza:** `scripts/cleanup.py` y `scripts/cleanup.ps1` simulan por defecto; `--apply` exige escribir `CONFIRMAR`, `--yes` omite la confirmacion, `--json` devuelve el resultado estructurado y se pueden sobrescribir `--days`, `--keep-latest`, `--database-url` y `--storage-root`.
+- **Pruebas:** 114 pruebas backend aprobadas (+1 opt-in de Ollama omitida), 17 pruebas frontend Vitest y 1 E2E Playwright aprobadas; nuevas pruebas de deduplicacion en `test_files.py` y de plan/aplicacion, huerfanos, CLI y validaciones en `test_retention.py`.
+- **Documentacion:** ADR-0009, `docs/development/RETENTION.md` y actualizacion de `API.md`, `TEST_PLAN.md`, `ENVIRONMENT.md`, `README.md`, `AGENTS.md`, `INDEX.md` y `audit/2026-12-16-robustness-pass.md`.
+
 ### Añadido y corregido (2026-12-17 - E2E Playwright, contrato de tipos y CI ampliada)
 
 - **E2E automatizado (P1-4):** `apps/frontend/e2e/flow.spec.ts` con Playwright valida el flujo real en navegador contra el build servido por FastAPI: crear proyecto, cargar `fx01_rect_closed_m.dxf`, esperar el analisis asincrono, comprobar 20 m² / 18 m sin advertencias, descargar el reporte XLSX, recargar y recuperar actividad/resultado.
