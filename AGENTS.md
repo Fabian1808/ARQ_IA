@@ -77,7 +77,7 @@ Carga la skill del area antes de tocar codigo de esa capa.
 
 ## Verificacion minima antes de entregar
 
-- [ ] `pytest` en verde (actualmente 131 pruebas + 2 opt-in: Ollama y PostgreSQL).
+- [ ] `pytest` en verde (actualmente 133 pruebas + 2 opt-in: Ollama y PostgreSQL).
 - [ ] `ruff` y `mypy` sin errores.
 - [ ] `tsc`, ESLint, Prettier, Vitest (24 pruebas) y build de Vite con presupuesto de bundle en verde.
 - [ ] E2E Playwright en verde si tocaste UI o flujos criticos (`.\scripts\check.ps1 -WithE2E`), incluida la auditoria axe WCAG 2.1 A/AA.

@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y corregido (2026-12-17 - Benchmark de rendimiento DXF/geometria)
+
+- **Script (P2-13):** `scripts/benchmark_dxf.py` genera DXFs sinteticos temporales (rectangulos cerrados en metros) y mide lectura (`read_dxf_inventory`) y geometria (`analyze_contour`) por separado; soporta `--sizes`, `--json` y `--keep-dir`, sin tocar fixtures ni `data/`.
+- **Objetivos y resultados:** `docs/development/BENCHMARKS.md` fija objetivos (10k <= 15 s, 100k <= 180 s) y registra la medicion local (1.05 s para 10k y 11.3 s para 100k entidades).
+- **Pruebas:** 2 pruebas backend en `test_benchmark.py` (generacion, metricas, JSON y validacion); 133 pruebas backend aprobadas y 2 opt-in omitidas, 24 Vitest y 1 E2E.
+- **Documentacion:** ADR-0016 y actualizacion de `BENCHMARKS.md`, `TEST_PLAN.md`, `INDEX.md`, `README.md`, `AGENTS.md` y `audit/2026-12-16-robustness-pass.md`.
+
 ### Añadido y corregido (2026-12-17 - Consulta de auditoria por proyecto)
 
 - **Endpoint (P2-12):** `GET /api/v1/projects/{project_id}/audit` devuelve eventos paginados del proyecto (mas reciente primero) con filtros opcionales `action` y `entity_type`, `limit` 1-100 y `offset`; `404` si el proyecto no existe y `422` con paginacion invalida.

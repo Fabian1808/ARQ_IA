@@ -44,6 +44,7 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | [`docs/decisions/0013-visor-geometrico-2d.md`](decisions/0013-visor-geometrico-2d.md) | Visor geometrico 2D de solo lectura |
 | [`docs/decisions/0014-crud-proyectos-archivos-reportes.md`](decisions/0014-crud-proyectos-archivos-reportes.md) | CRUD de proyectos, archivos y reportes |
 | [`docs/decisions/0015-consulta-auditoria-proyecto.md`](decisions/0015-consulta-auditoria-proyecto.md) | Consulta de auditoria por proyecto |
+| [`docs/decisions/0016-benchmark-rendimiento.md`](decisions/0016-benchmark-rendimiento.md) | Benchmark sintetico de DXF y geometria |
 
 ### API y datos
 
@@ -61,6 +62,7 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | [`docs/development/FRONTEND.md`](development/FRONTEND.md) | Estructura de la UI, modos de ejecucion, flujos y pruebas |
 | [`docs/development/BACKUP.md`](development/BACKUP.md) | Respaldo y restauracion verificable de `data/`, limites y pruebas |
 | [`docs/development/RETENTION.md`](development/RETENTION.md) | Retencion, limpieza con confirmacion y deduplicacion por hash |
+| [`docs/development/BENCHMARKS.md`](development/BENCHMARKS.md) | Benchmark sintetico de DXF/geometria y tiempos objetivo |
 | [`docs/TEST_PLAN.md`](TEST_PLAN.md) | Estrategia, fixtures FX-01..FX-10, casos y validacion manual |
 | [`CONTRIBUTING.md`](../CONTRIBUTING.md) | Entorno, convenciones, flujo de cambio y donde agregar codigo |
 | [`AGENTS.md`](../AGENTS.md) | Reglas para agentes de IA y colaboradores |

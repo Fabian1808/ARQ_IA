@@ -103,7 +103,7 @@ Prioridad: **P0** = riesgo alto o bloquea uso sostenido; **P1** = importante par
 | P2-10 | Sin error boundary en React | Un error de render deja pantalla en blanco | Error boundary con mensaje accionable y boton de recarga |
 | P2-11 | Sin busqueda/filtros | Listas crecen sin criterio | Busqueda por nombre, filtro por estado/fecha |
 | P2-12 | Auditoria no visible | `audit_events` se guarda, pero no hay consulta ni UI | Endpoint de auditoria por proyecto (solo lectura) (cerrado 2026-12-17, ADR-0015) |
-| P2-13 | Sin pruebas de carga | No se midio DXF grandes ni concurrencia | Benchmark con 10k/100k entidades y tiempos objetivo |
+| P2-13 | Sin pruebas de carga | No se midio DXF grandes ni concurrencia | Benchmark con 10k/100k entidades y tiempos objetivo (cerrado 2026-12-17, ADR-0016) |
 
 ## 6. Facilidad de uso: que falta para que "sea facil"
 

@@ -165,3 +165,10 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 - **Interfaz:** nueva pestana `Auditoria` (`AuditView.tsx`) con listado, actualizacion y paginacion; el E2E valida la navegacion por teclado y ejecuta axe sobre la pestana.
 - **Verificacion:** 131 pruebas backend aprobadas (+2 opt-in omitidas: Ollama y PostgreSQL), 24 pruebas Vitest y 1 E2E Playwright; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
 - **Documentacion:** ADR-0015 y actualizacion de `API.md`, `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md`, `AGENTS.md`, `README.md` y `CHANGELOG.md`.
+
+## 15. Actualizacion 2026-12-17 - Benchmark de rendimiento (P2-13)
+
+- **Script:** `scripts/benchmark_dxf.py` genera DXFs sinteticos temporales con rectangulos cerrados en metros y mide lectura DXF y geometria por separado; admite `--sizes`, `--json` y `--keep-dir`.
+- **Objetivos y medicion local:** 1k/10k/100k entidades en 0.11 s / 1.05 s / 11.3 s (objetivos <= 2 s / 15 s / 180 s); documentado en `docs/development/BENCHMARKS.md`.
+- **Verificacion:** 133 pruebas backend aprobadas (+2 opt-in omitidas: Ollama y PostgreSQL), 24 Vitest y 1 E2E Playwright; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
+- **Documentacion:** ADR-0016 y actualizacion de `BENCHMARKS.md`, `TEST_PLAN.md`, `INDEX.md`, `README.md`, `AGENTS.md` y `CHANGELOG.md`.
