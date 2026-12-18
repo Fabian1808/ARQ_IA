@@ -297,6 +297,13 @@ export interface CreateProjectPayload {
   disciplines: string[];
 }
 
+export interface UpdateProjectPayload {
+  name?: string;
+  description?: string;
+  disciplines?: string[];
+  status?: "active" | "archived";
+}
+
 export interface ChatPayload {
   message: string;
   conversation_id?: string;

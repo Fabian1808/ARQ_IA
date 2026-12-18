@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -29,6 +30,40 @@ class ProjectCreate(BaseModel):
     @field_validator("disciplines")
     @classmethod
     def _clean_disciplines(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for item in value:
+            name = item.strip()
+            if name and name not in cleaned:
+                cleaned.append(name)
+        return cleaned
+
+
+class ProjectUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    disciplines: list[str] | None = Field(default=None, max_length=20)
+    status: Literal["active", "archived"] | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _clean_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("El nombre del proyecto no puede estar vacio")
+        return cleaned
+
+    @field_validator("description")
+    @classmethod
+    def _clean_description(cls, value: str | None) -> str | None:
+        return value.strip() if value is not None else None
+
+    @field_validator("disciplines")
+    @classmethod
+    def _clean_disciplines(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
         cleaned: list[str] = []
         for item in value:
             name = item.strip()

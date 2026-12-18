@@ -148,3 +148,12 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 - **Interfaz:** `GeometryViewer.tsx` dibuja SVG con colores por capa, relleno para contornos validos cerrados, linea discontinua para abiertos/invalidos, handles opcionales y casillas de capas; `AnalysisView` lo integra en analisis completados.
 - **Verificacion:** 121 pruebas backend aprobadas, 21 Vitest, 1 E2E Playwright con 4 escaneos axe (incluye visor), `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
 - **Documentacion:** ADR-0013 y actualizacion de `API.md`, `FRONTEND.md`, `TEST_PLAN.md`, `ENVIRONMENT.md`, `INDEX.md`, `AGENTS.md`, `README.md` y `CHANGELOG.md`.
+
+## 13. Actualizacion 2026-12-17 - CRUD de proyectos, archivos y reportes (P2-4)
+
+- **Proyectos:** `PATCH /api/v1/projects/{project_id}` edita `name`, `description`, `disciplines` y `status` (`active`/`archived`), reescribe `manifests/project.json` y audita `project.updated`; `DELETE /api/v1/projects/{project_id}` borra el proyecto, su directorio local y responde `409 conflict` si hay tareas activas, auditando `project.deleted`.
+- **Archivos:** `DELETE /api/v1/files/{file_id}` elimina registro, versiones, `originals/`, `working/` y manifiesto, conserva tareas y reportes con `file_id: null`, audita `file.deleted` y bloquea con `409` si hay tareas activas.
+- **Reportes:** `DELETE /api/v1/reports/{report_id}` borra el reporte y sus exportaciones JSON/CSV/XLSX, limpia `report_id`/`report_formats` en la tarea y audita `report.deleted`.
+- **Interfaz:** `ProjectHeader.tsx` permite editar, archivar/reactivar y eliminar con confirmacion; el sidebar marca archivados; `FileWorkspace` y `ReportsView` eliminan archivos y reportes con confirmacion.
+- **Verificacion:** 128 pruebas backend aprobadas (+2 opt-in omitidas: Ollama y PostgreSQL), 23 pruebas Vitest y 1 E2E Playwright; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
+- **Documentacion:** ADR-0014 y actualizacion de `API.md`, `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md`, `AGENTS.md`, `README.md` y `CHANGELOG.md`.

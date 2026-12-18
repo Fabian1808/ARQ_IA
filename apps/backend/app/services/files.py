@@ -12,8 +12,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.core.errors import NotFoundError, PayloadTooLargeError
-from app.models.entities import FileVersion, StoredFile, utcnow
+from app.core.errors import ConflictError, NotFoundError, PayloadTooLargeError
+from app.models.entities import FileVersion, StoredFile, Task, utcnow
 from app.schemas.file import FileRead
 from app.services.audit import record_audit_event
 from app.services.projects import get_project
@@ -165,6 +165,64 @@ def upload_file(
     return record
 
 
+def delete_file(db: Session, storage: ProjectStorage, file_id: UUID) -> None:
+    """Elimina un archivo, sus versiones y sus copias locales."""
+    record = get_file(db, file_id)
+    active_tasks = (
+        db.scalar(
+            select(func.count())
+            .select_from(Task)
+            .where(
+                Task.file_id == file_id,
+                Task.status.in_(("pending", "running", "cancelling")),
+            )
+        )
+        or 0
+    )
+    if active_tasks:
+        raise ConflictError(
+            "No se puede eliminar un archivo con analisis en curso",
+            details={"file_id": str(file_id), "active_tasks": active_tasks},
+        )
+    project_id = record.project_id
+    filename = record.filename
+    sha256 = record.sha256
+    extension = record.extension
+    record_audit_event(
+        db,
+        action="file.deleted",
+        entity_type="file",
+        entity_id=str(file_id),
+        project_id=project_id,
+        details={"filename": filename, "sha256": sha256},
+    )
+    try:
+        tasks = list(db.scalars(select(Task).where(Task.file_id == file_id)))
+        for task in tasks:
+            if isinstance(task.result, dict) and task.result.get("file_id") == str(file_id):
+                updated_result = dict(task.result)
+                updated_result["file_id"] = None
+                task.result = updated_result
+        db.delete(record)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    stored_name = f"{file_id}{extension}"
+    paths = (
+        storage.project_path(project_id, "originals", stored_name),
+        storage.project_path(project_id, "working", stored_name),
+        storage.project_path(project_id, "manifests", f"{file_id}.json"),
+    )
+    for path in paths:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            logger.warning("No se pudo eliminar el archivo local %s", path)
+    logger.info("Archivo eliminado id=%s proyecto=%s", file_id, project_id)
+
+
 def get_file(db: Session, file_id: UUID) -> StoredFile:
     record = db.get(StoredFile, file_id)
     if record is None:
@@ -208,6 +266,7 @@ def to_file_read(record: StoredFile) -> FileRead:
 
 __all__ = [
     "FileVersion",
+    "delete_file",
     "get_file",
     "list_project_files",
     "to_file_read",

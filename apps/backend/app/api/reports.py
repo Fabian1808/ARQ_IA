@@ -3,12 +3,13 @@
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response, status
 from fastapi.responses import FileResponse
 
 from app.api.deps import DbSession, Storage
 from app.schemas.report import ReportListResponse, ReportRead
 from app.services.reports import (
+    delete_report,
     get_report,
     list_project_reports,
     report_file_path,
@@ -27,6 +28,12 @@ _MEDIA_TYPES = {
 @router.get("/reports/{report_id}", response_model=ReportRead)
 def get_report_endpoint(report_id: uuid.UUID, db: DbSession) -> ReportRead:
     return report_to_read(get_report(db, report_id))
+
+
+@router.delete("/reports/{report_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_report_endpoint(report_id: uuid.UUID, db: DbSession, storage: Storage) -> Response:
+    delete_report(db, storage, report_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/projects/{project_id}/reports", response_model=ReportListResponse)

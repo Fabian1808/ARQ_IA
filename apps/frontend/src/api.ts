@@ -11,6 +11,7 @@ import type {
   Report,
   StoredFile,
   TaskListItem,
+  UpdateProjectPayload,
 } from "./types";
 
 const DEFAULT_BASE = import.meta.env.DEV ? "http://127.0.0.1:8000/api/v1" : "/api/v1";
@@ -123,6 +124,25 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     });
+  },
+
+  updateProject(projectId: string, payload: UpdateProjectPayload): Promise<Project> {
+    return request(`/projects/${encodeURIComponent(projectId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteProject(projectId: string): Promise<void> {
+    return request(`/projects/${encodeURIComponent(projectId)}`, { method: "DELETE" });
+  },
+
+  deleteFile(fileId: string): Promise<void> {
+    return request(`/files/${encodeURIComponent(fileId)}`, { method: "DELETE" });
+  },
+
+  deleteReport(reportId: string): Promise<void> {
+    return request(`/reports/${encodeURIComponent(reportId)}`, { method: "DELETE" });
   },
 
   listFiles(projectId: string): Promise<Paginated<StoredFile>> {

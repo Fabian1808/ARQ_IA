@@ -42,6 +42,7 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | [`docs/decisions/0011-accesibilidad-axe-e2e.md`](decisions/0011-accesibilidad-axe-e2e.md) | Auditoria de accesibilidad con axe en el E2E |
 | [`docs/decisions/0012-postgresql-en-ci.md`](decisions/0012-postgresql-en-ci.md) | Migraciones y flujo base en PostgreSQL dentro de CI |
 | [`docs/decisions/0013-visor-geometrico-2d.md`](decisions/0013-visor-geometrico-2d.md) | Visor geometrico 2D de solo lectura |
+| [`docs/decisions/0014-crud-proyectos-archivos-reportes.md`](decisions/0014-crud-proyectos-archivos-reportes.md) | CRUD de proyectos, archivos y reportes |
 
 ### API y datos
 

@@ -135,7 +135,15 @@ export function ProjectSidebar({
                 aria-current={selected ? "true" : undefined}
               >
                 <span className="project-item__name">{project.name}</span>
-                <span className="project-item__meta">{formatDate(project.created_at)}</span>
+                <span className="project-item__meta">
+                  {formatDate(project.created_at)}
+                  {project.status === "archived" ? (
+                    <>
+                      {" "}
+                      · <span className="pill pill--warning">Archivado</span>
+                    </>
+                  ) : null}
+                </span>
                 {project.disciplines.length > 0 ? (
                   <span className="project-item__tags">
                     {project.disciplines.map((discipline) => (

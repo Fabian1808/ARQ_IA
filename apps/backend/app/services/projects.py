@@ -7,13 +7,15 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.errors import NotFoundError
-from app.models.entities import Project, utcnow
-from app.schemas.project import ProjectCreate
+from app.core.errors import ConflictError, InvalidInputError, NotFoundError
+from app.models.entities import Project, Task, utcnow
+from app.schemas.project import ProjectCreate, ProjectUpdate
 from app.services.audit import record_audit_event
 from app.services.storage import ProjectStorage
 
 logger = logging.getLogger(__name__)
+
+ACTIVE_TASK_STATUSES = ("pending", "running", "cancelling")
 
 
 def create_project(db: Session, storage: ProjectStorage, payload: ProjectCreate) -> Project:
@@ -62,6 +64,98 @@ def create_project(db: Session, storage: ProjectStorage, payload: ProjectCreate)
     db.refresh(project)
     logger.info("Proyecto creado id=%s", project_id)
     return project
+
+
+def _project_manifest(project: Project) -> dict[str, object]:
+    return {
+        "project_id": str(project.id),
+        "name": project.name,
+        "description": project.description,
+        "disciplines": project.disciplines,
+        "status": project.status,
+        "created_at": project.created_at.isoformat(),
+        "updated_at": project.updated_at.isoformat(),
+    }
+
+
+def update_project(
+    db: Session, storage: ProjectStorage, project_id: uuid.UUID, payload: ProjectUpdate
+) -> Project:
+    """Actualiza metadatos o el estado (active/archived) y el manifiesto."""
+    project = get_project(db, project_id)
+    updates = payload.model_dump(exclude_unset=True, exclude_none=True)
+    if not updates:
+        raise InvalidInputError(
+            "Debe indicar al menos un campo para actualizar",
+            details={"fields": ["name", "description", "disciplines", "status"]},
+        )
+    previous = {key: getattr(project, key) for key in updates}
+    for key, value in updates.items():
+        setattr(project, key, value)
+    project.updated_at = utcnow()
+    try:
+        storage.write_manifest(project_id, "project.json", _project_manifest(project))
+        record_audit_event(
+            db,
+            action="project.updated",
+            entity_type="project",
+            entity_id=str(project_id),
+            project_id=project_id,
+            details={
+                "fields": sorted(updates),
+                "status": project.status,
+                "previous_status": previous.get("status", project.status),
+            },
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        for key, value in previous.items():
+            setattr(project, key, value)
+        raise
+    db.refresh(project)
+    logger.info("Proyecto actualizado id=%s campos=%s", project_id, sorted(updates))
+    return project
+
+
+def delete_project(db: Session, storage: ProjectStorage, project_id: uuid.UUID) -> None:
+    """Elimina el proyecto, sus datos y su directorio local de almacenamiento."""
+    project = get_project(db, project_id)
+    active_tasks = (
+        db.scalar(
+            select(func.count())
+            .select_from(Task)
+            .where(Task.project_id == project_id, Task.status.in_(ACTIVE_TASK_STATUSES))
+        )
+        or 0
+    )
+    if active_tasks:
+        raise ConflictError(
+            "No se puede eliminar un proyecto con analisis en curso",
+            details={"project_id": str(project_id), "active_tasks": active_tasks},
+        )
+    name = project.name
+    record_audit_event(
+        db,
+        action="project.deleted",
+        entity_type="project",
+        entity_id=str(project_id),
+        project_id=None,
+        details={"project_id": str(project_id), "name": name},
+    )
+    try:
+        db.delete(project)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    try:
+        shutil.rmtree(storage.project_dir(project_id), ignore_errors=False)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        logger.warning("No se pudo eliminar el directorio del proyecto %s", project_id)
+    logger.info("Proyecto eliminado id=%s", project_id)
 
 
 def get_project(db: Session, project_id: uuid.UUID) -> Project:

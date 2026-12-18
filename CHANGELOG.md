@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y corregido (2026-12-17 - CRUD de proyectos, archivos y reportes)
+
+- **Proyectos (P2-4):** `PATCH /api/v1/projects/{project_id}` edita `name`, `description`, `disciplines` y `status` (`active`/`archived`), reescribe el manifiesto y audita `project.updated`; `DELETE /api/v1/projects/{project_id}` elimina el proyecto y su directorio local, audita `project.deleted` y responde `409` si hay tareas activas.
+- **Archivos:** `DELETE /api/v1/files/{file_id}` borra registro, versiones, `originals/`, `working/` y manifiesto; conserva el historial de analisis y los reportes con `file_id: null`, audita `file.deleted` y responde `409` con tareas activas.
+- **Reportes:** `DELETE /api/v1/reports/{report_id}` elimina el reporte y sus archivos JSON/CSV/XLSX, limpia `report_id`/`report_formats` en la tarea y audita `report.deleted`.
+- **Interfaz:** `ProjectHeader.tsx` integra edicion, archivado/reactivacion y eliminacion con confirmacion; el sidebar marca proyectos archivados; `FileWorkspace` y `ReportsView` eliminan archivos y reportes con confirmacion y refrescan la actividad.
+- **Pruebas:** 6 pruebas backend en `test_crud.py`, contrato de tipos ampliado con `ProjectUpdate` (128 pruebas backend aprobadas y 2 opt-in omitidas en total), 2 pruebas Vitest nuevas (23 en total) y E2E en verde.
+- **Documentacion:** ADR-0014 y actualizacion de `API.md`, `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md`, `AGENTS.md`, `README.md` y `audit/2026-12-16-robustness-pass.md`.
+
 ### Añadido y corregido (2026-12-17 - Visor geometrico 2D de solo lectura)
 
 - **Endpoint de vista previa (P2-6):** `GET /api/v1/tasks/{task_id}/geometry` recalcula contornos linealizados desde la copia de trabajo (sin persistir vertices ni modificar el DXF), con unidades `$INSUNITS`, tolerancia, limites, capas, advertencias y truncado a 200 contornos / 2000 puntos por contorno; `409` si el analisis no esta completado y `404` si falta la tarea o la copia de trabajo.

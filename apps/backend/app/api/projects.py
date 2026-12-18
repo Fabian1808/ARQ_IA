@@ -3,13 +3,24 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, File, Query, UploadFile, status
+from fastapi import APIRouter, File, Query, Response, UploadFile, status
 
 from app.api.deps import AppSettings, DbSession, Storage
 from app.schemas.file import FileListResponse, FileRead
-from app.schemas.project import ProjectCreate, ProjectListResponse, ProjectRead
+from app.schemas.project import (
+    ProjectCreate,
+    ProjectListResponse,
+    ProjectRead,
+    ProjectUpdate,
+)
 from app.services.files import list_project_files, to_file_read, upload_file
-from app.services.projects import create_project, get_project, list_projects
+from app.services.projects import (
+    create_project,
+    delete_project,
+    get_project,
+    list_projects,
+    update_project,
+)
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -40,6 +51,21 @@ def list_projects_endpoint(
 @router.get("/{project_id}", response_model=ProjectRead)
 def get_project_endpoint(project_id: uuid.UUID, db: DbSession) -> ProjectRead:
     return ProjectRead.model_validate(get_project(db, project_id))
+
+
+@router.patch("/{project_id}", response_model=ProjectRead)
+def update_project_endpoint(
+    project_id: uuid.UUID, payload: ProjectUpdate, db: DbSession, storage: Storage
+) -> ProjectRead:
+    return ProjectRead.model_validate(update_project(db, storage, project_id, payload))
+
+
+@router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_project_endpoint(
+    project_id: uuid.UUID, db: DbSession, storage: Storage
+) -> Response:
+    delete_project(db, storage, project_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

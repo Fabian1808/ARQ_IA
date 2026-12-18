@@ -5,6 +5,7 @@ import { AiStatusBadge } from "./components/AiStatusBadge";
 import { ChatPanel } from "./components/ChatPanel";
 import { FileWorkspace } from "./components/FileWorkspace";
 import { Notice, type NoticeKind } from "./components/Notice";
+import { ProjectHeader } from "./components/ProjectHeader";
 import { ProjectSidebar } from "./components/ProjectSidebar";
 import { ReportsView } from "./components/ReportsView";
 import { plural } from "./format";
@@ -16,6 +17,7 @@ import type {
   Report,
   StoredFile,
   TaskListItem,
+  UpdateProjectPayload,
 } from "./types";
 
 type TabId = "workspace" | "reports" | "assistant";
@@ -221,6 +223,100 @@ export function App() {
       title: "Proyecto creado",
       message: `"${project.name}" esta listo para recibir archivos DXF.`,
     });
+  };
+
+  const updateProject = async (
+    projectId: string,
+    payload: UpdateProjectPayload,
+  ): Promise<boolean> => {
+    try {
+      const updated = await api.updateProject(projectId, payload);
+      setProjects((current) => current.map((item) => (item.id === projectId ? updated : item)));
+      setNotice({
+        kind: "success",
+        title: "Proyecto actualizado",
+        message:
+          updated.status === "archived"
+            ? `"${updated.name}" quedo archivado; puede reactivarlo cuando lo necesite.`
+            : `"${updated.name}" se actualizo correctamente.`,
+      });
+      return true;
+    } catch (error) {
+      showError(error, "No se pudo actualizar el proyecto");
+      return false;
+    }
+  };
+
+  const deleteProject = async (project: Project): Promise<boolean> => {
+    try {
+      await api.deleteProject(project.id);
+      const remaining = projects.filter((item) => item.id !== project.id);
+      setProjects(remaining);
+      if (selectedProjectId === project.id) {
+        setSelectedProjectId(remaining[0]?.id ?? null);
+      }
+      setNotice({
+        kind: "success",
+        title: "Proyecto eliminado",
+        message: `Se elimino "${project.name}" junto con sus archivos locales, analisis y reportes.`,
+      });
+      return true;
+    } catch (error) {
+      showError(error, "No se pudo eliminar el proyecto");
+      return false;
+    }
+  };
+
+  const deleteFile = async (file: StoredFile): Promise<boolean> => {
+    if (!selectedProjectId) {
+      return false;
+    }
+    try {
+      await api.deleteFile(file.id);
+      if (analysis?.file_id === file.id) {
+        analysisRunRef.current += 1;
+        setAnalysis(null);
+        setActiveTaskId(null);
+        setAnalysisLoading(false);
+      }
+      if (selectedFileId === file.id) {
+        setSelectedFileId(null);
+      }
+      await refreshActivity(selectedProjectId);
+      setNotice({
+        kind: "success",
+        title: "Archivo eliminado",
+        message: `"${file.filename}" se elimino del proyecto; el historial y los reportes se conservaron.`,
+      });
+      return true;
+    } catch (error) {
+      showError(error, "No se pudo eliminar el archivo");
+      return false;
+    }
+  };
+
+  const deleteReport = async (report: Report): Promise<boolean> => {
+    if (!selectedProjectId) {
+      return false;
+    }
+    try {
+      await api.deleteReport(report.id);
+      if (analysis?.report_id === report.id) {
+        setAnalysis((current) =>
+          current ? { ...current, report_id: null, report_formats: [] } : current,
+        );
+      }
+      await refreshActivity(selectedProjectId);
+      setNotice({
+        kind: "success",
+        title: "Reporte eliminado",
+        message: `"${report.title}" y sus archivos de exportacion fueron eliminados.`,
+      });
+      return true;
+    } catch (error) {
+      showError(error, "No se pudo eliminar el reporte");
+      return false;
+    }
   };
 
   const waitForAnalysis = useCallback(async (initial: Analysis, runId: number) => {
@@ -470,32 +566,15 @@ export function App() {
 
           {selectedProject ? (
             <>
-              <section className="project-header" aria-label="Proyecto seleccionado">
-                <div>
-                  <h2>{selectedProject.name}</h2>
-                  {selectedProject.description ? (
-                    <p className="muted">{selectedProject.description}</p>
-                  ) : null}
-                  <div className="tag-row">
-                    {selectedProject.disciplines.map((discipline) => (
-                      <span className="tag" key={discipline}>
-                        {discipline}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div className="project-header__meta muted">
-                  <span>
-                    {files.length} {plural(files.length, "archivo", "archivos")}
-                  </span>
-                  <span>
-                    {tasksTotal} {plural(tasksTotal, "analisis", "analisis")}
-                  </span>
-                  <span>
-                    {reportsTotal} {plural(reportsTotal, "reporte", "reportes")}
-                  </span>
-                </div>
-              </section>
+              <ProjectHeader
+                key={selectedProject.id}
+                project={selectedProject}
+                fileCount={files.length}
+                tasksTotal={tasksTotal}
+                reportsTotal={reportsTotal}
+                onUpdate={updateProject}
+                onDelete={deleteProject}
+              />
 
               <nav className="tabs" role="tablist" aria-label="Secciones del proyecto">
                 <button
@@ -554,6 +633,7 @@ export function App() {
                     onLoadMoreTasks={loadMoreTasks}
                     onUpload={uploadFile}
                     onSelectFile={selectFile}
+                    onDeleteFile={deleteFile}
                     onAnalyze={(fileId) => runAnalysis(selectedProject.id, fileId)}
                     onCancelAnalysis={cancelAnalysis}
                     onSelectTask={selectTask}
@@ -569,6 +649,7 @@ export function App() {
                     loadingMore={loadingMore === "reports"}
                     onLoadMore={loadMoreReports}
                     onRefresh={() => void refreshReports()}
+                    onDeleteReport={deleteReport}
                   />
                 ) : null}
 

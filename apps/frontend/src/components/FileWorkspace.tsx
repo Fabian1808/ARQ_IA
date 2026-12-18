@@ -42,6 +42,7 @@ interface FileWorkspaceProps {
   onLoadMoreTasks: () => Promise<void>;
   onUpload: (file: File) => Promise<void>;
   onSelectFile: (fileId: string) => void;
+  onDeleteFile: (file: StoredFile) => Promise<boolean>;
   onAnalyze: (fileId: string) => Promise<void>;
   onCancelAnalysis: (taskId: string) => Promise<void>;
   onSelectTask: (taskId: string) => Promise<void>;
@@ -61,6 +62,7 @@ export function FileWorkspace({
   onLoadMoreTasks,
   onUpload,
   onSelectFile,
+  onDeleteFile,
   onAnalyze,
   onCancelAnalysis,
   onSelectTask,
@@ -69,6 +71,22 @@ export function FileWorkspace({
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const handleDeleteFile = async (file: StoredFile) => {
+    const confirmed = window.confirm(
+      `Eliminar el archivo "${file.filename}"? Se borraran sus copias locales; el historial y los reportes se conservan.`,
+    );
+    if (!confirmed) {
+      return;
+    }
+    setDeletingId(file.id);
+    try {
+      await onDeleteFile(file);
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const handleCancel = async (taskId: string) => {
     setCancelBusy(true);
@@ -156,6 +174,15 @@ export function FileWorkspace({
                       disabled={analysisLoading}
                     >
                       {analysisLoading && file.id === selectedFileId ? "Analizando…" : "Analizar"}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button--small button--danger"
+                      onClick={() => void handleDeleteFile(file)}
+                      disabled={deletingId === file.id}
+                      aria-label={`Eliminar ${file.filename}`}
+                    >
+                      {deletingId === file.id ? "Eliminando…" : "Eliminar"}
                     </button>
                   </div>
                 </li>

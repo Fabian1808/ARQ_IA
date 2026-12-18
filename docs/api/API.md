@@ -104,6 +104,18 @@ Respuesta 200:
 
 Devuelve un proyecto o 404 `not_found`.
 
+### PATCH `/api/v1/projects/{project_id}`
+
+Actualiza metadatos o el estado del proyecto (`active`/`archived`). Cuerpo parcial con al menos un campo: `name`, `description`, `disciplines` (lista sin duplicados) o `status`. Devuelve el proyecto actualizado, reescribe `manifests/project.json` y audita `project.updated` (422 si el cuerpo esta vacio o hay valores invalidos; 404 si no existe).
+
+```json
+{"name": "Vivienda ampliada", "description": "Nueva descripcion", "disciplines": ["ARQUITECTURA"], "status": "archived"}
+```
+
+### DELETE `/api/v1/projects/{project_id}`
+
+Elimina el proyecto con sus archivos, tareas, reportes y su directorio local en `data/projects/<project_id>/`; audita `project.deleted` (con `project_id: null` para conservar el evento tras borrar). Responde `204` sin cuerpo. Si el proyecto tiene tareas activas (`pending`, `running`, `cancelling`) responde `409 conflict` y no elimina nada.
+
 ### POST `/api/v1/projects/{project_id}/files`
 
 Carga segura de un archivo (`multipart/form-data`, campo `file`).
@@ -150,6 +162,10 @@ Lista los archivos del proyecto (metadatos), ordenados por creacion descendente:
 ### GET `/api/v1/files/{file_id}`
 
 Metadatos de un archivo registrado o 404 `not_found`.
+
+### DELETE `/api/v1/files/{file_id}`
+
+Elimina el archivo y sus copias locales (`originals/`, `working/`, manifiesto) y audita `file.deleted`. El historial de tareas y los reportes se conservan con `file_id: null` en `TaskResponse` y en el resultado persistido. Responde `204` sin cuerpo; `409 conflict` si el archivo tiene tareas activas.
 
 ### POST `/api/v1/files/{file_id}/analyze`
 
@@ -398,6 +414,10 @@ Descarga el archivo del reporte. `format` por defecto `json`. Devuelve 404 `not_
 ### GET `/api/v1/projects/{project_id}/reports`
 
 Lista paginada de reportes del proyecto, del mas reciente al mas antiguo. Parametros `limit` (1-100, por defecto 20) y `offset` (>= 0). Cada elemento usa el contrato `ReportRead` descrito arriba; 404 si el proyecto no existe.
+
+### DELETE `/api/v1/reports/{report_id}`
+
+Elimina el reporte y sus archivos JSON/CSV/XLSX; limpia `report_id` y `report_formats` en el resultado de su tarea y audita `report.deleted`. Responde `204` sin cuerpo; `404` si no existe.
 
 Contenido de los reportes:
 

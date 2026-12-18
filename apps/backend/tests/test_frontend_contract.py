@@ -22,6 +22,7 @@ TYPES_TS = ROOT / "apps" / "frontend" / "src" / "types.ts"
 SCHEMA_TO_INTERFACE: dict[str, type[BaseModel]] = {
     "ProjectRead": project.ProjectRead,
     "ProjectCreate": project.ProjectCreate,
+    "ProjectUpdate": project.ProjectUpdate,
     "FileRead": file.FileRead,
     "SummaryInfo": analysis.SummaryInfo,
     "PolylineResult": analysis.PolylineResult,
@@ -52,6 +53,7 @@ SCHEMA_TO_INTERFACE: dict[str, type[BaseModel]] = {
 INTERFACE_ALIASES: dict[str, str] = {
     "ProjectRead": "Project",
     "ProjectCreate": "CreateProjectPayload",
+    "ProjectUpdate": "UpdateProjectPayload",
     "FileRead": "StoredFile",
     "TaskResponse": "Analysis",
     "ReportRead": "Report",

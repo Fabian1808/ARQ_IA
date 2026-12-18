@@ -1,6 +1,7 @@
 import { reportDownloadUrl } from "../api";
 import { formatDate, plural, shortHash } from "../format";
 import type { Report } from "../types";
+import { useState } from "react";
 
 interface ReportsViewProps {
   reports: Report[];
@@ -9,6 +10,7 @@ interface ReportsViewProps {
   loadingMore: boolean;
   onLoadMore: () => Promise<void>;
   onRefresh: () => void;
+  onDeleteReport: (report: Report) => Promise<boolean>;
 }
 
 export function ReportsView({
@@ -18,7 +20,25 @@ export function ReportsView({
   loadingMore,
   onLoadMore,
   onRefresh,
+  onDeleteReport,
 }: ReportsViewProps) {
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const handleDelete = async (report: Report) => {
+    const confirmed = window.confirm(
+      `Eliminar el reporte "${report.title}"? Se borraran sus archivos JSON, CSV y Excel.`,
+    );
+    if (!confirmed) {
+      return;
+    }
+    setDeletingId(report.id);
+    try {
+      await onDeleteReport(report);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   return (
     <section className="card" aria-label="Reportes del proyecto">
       <div className="panel-heading">
@@ -84,6 +104,15 @@ export function ReportsView({
                     {format.toUpperCase()}
                   </a>
                 ))}
+                <button
+                  type="button"
+                  className="button button--small button--danger"
+                  onClick={() => void handleDelete(report)}
+                  disabled={deletingId === report.id}
+                  aria-label={`Eliminar reporte ${report.title}`}
+                >
+                  {deletingId === report.id ? "Eliminando…" : "Eliminar"}
+                </button>
               </div>
             </li>
           ))}

@@ -526,4 +526,102 @@ describe("App", () => {
     fireEvent.keyDown(reportsTab, { key: "End" });
     expect(screen.getByRole("tab", { name: /Asistente/ })).toHaveAttribute("aria-selected", "true");
   });
+
+  it("edita y archiva el proyecto seleccionado", async () => {
+    const user = userEvent.setup();
+    const project = makeProject();
+    const updated = makeProject({
+      name: "Vivienda ampliada",
+      description: "Nueva descripcion",
+      disciplines: ["ARQUITECTURA"],
+    });
+    let patchCount = 0;
+    const { calls } = installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [project], total: 1, limit: 50, offset: 0 },
+      }),
+      ...projectHandlers("p1"),
+      "PATCH /projects/p1": (init) => {
+        patchCount += 1;
+        const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+        if (patchCount === 1) {
+          expect(body).toEqual({
+            name: "Vivienda ampliada",
+            description: "Nueva descripcion",
+            disciplines: ["ARQUITECTURA"],
+          });
+          return { body: updated };
+        }
+        expect(body).toEqual({ status: "archived" });
+        return { body: { ...updated, status: "archived" } };
+      },
+    });
+
+    render(<App />);
+    await screen.findAllByText("Vivienda unifamiliar");
+
+    await user.click(screen.getByRole("button", { name: "Editar" }));
+    const nameInput = screen.getByLabelText("Nombre");
+    await user.clear(nameInput);
+    await user.type(nameInput, "Vivienda ampliada");
+    const description = screen.getByLabelText("Descripcion");
+    await user.clear(description);
+    await user.type(description, "Nueva descripcion");
+    const disciplines = screen.getByLabelText("Disciplinas (separadas por coma)");
+    await user.clear(disciplines);
+    await user.type(disciplines, "ARQUITECTURA");
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(await screen.findByText("Proyecto actualizado")).toBeInTheDocument();
+    expect(calls.some((call) => call.method === "PATCH" && call.path === "/projects/p1")).toBe(
+      true,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Archivar" }));
+    expect((await screen.findAllByText("Archivado")).length).toBeGreaterThan(0);
+    expect(patchCount).toBe(2);
+  });
+
+  it("elimina archivos, reportes y proyectos con confirmacion", async () => {
+    const user = userEvent.setup();
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const project = makeProject();
+    const file = makeFile();
+    const report = makeReport();
+    const { calls } = installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [project], total: 1, limit: 50, offset: 0 },
+      }),
+      ...projectHandlers("p1", { files: [file], reports: [report] }),
+      "DELETE /files/f1": () => ({ status: 204 }),
+      "DELETE /reports/r1": () => ({ status: 204 }),
+      "DELETE /projects/p1": () => ({ status: 204 }),
+    });
+
+    render(<App />);
+    await screen.findAllByText("Vivienda unifamiliar");
+    await screen.findByText("fx01_rect_closed_m.dxf");
+
+    await user.click(screen.getByRole("button", { name: "Eliminar fx01_rect_closed_m.dxf" }));
+    expect(await screen.findByText("Archivo eliminado")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /Reportes/ }));
+    await screen.findByText(report.title);
+    await user.click(screen.getByRole("button", { name: `Eliminar reporte ${report.title}` }));
+    expect(await screen.findByText("Reporte eliminado")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /Archivos y analisis/ }));
+    await user.click(screen.getByRole("button", { name: "Eliminar proyecto" }));
+    expect(await screen.findByText("Proyecto eliminado")).toBeInTheDocument();
+    expect(calls.some((call) => call.method === "DELETE" && call.path === "/files/f1")).toBe(true);
+    expect(calls.some((call) => call.method === "DELETE" && call.path === "/reports/r1")).toBe(
+      true,
+    );
+    expect(calls.some((call) => call.method === "DELETE" && call.path === "/projects/p1")).toBe(
+      true,
+    );
+    confirmSpy.mockRestore();
+  });
 });

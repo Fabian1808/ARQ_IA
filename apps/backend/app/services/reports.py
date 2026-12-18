@@ -1,5 +1,6 @@
-"""Consultas y archivos de reportes generados."""
+"""Consultas, archivos y eliminacion de reportes generados."""
 
+import logging
 import uuid
 from pathlib import Path
 
@@ -7,10 +8,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError, PathSecurityError
-from app.models.entities import Report
+from app.models.entities import Report, Task
 from app.schemas.report import ReportRead
+from app.services.audit import record_audit_event
 from app.services.projects import get_project
 from app.services.storage import ProjectStorage
+
+logger = logging.getLogger(__name__)
 
 
 def get_report(db: Session, report_id: uuid.UUID) -> Report:
@@ -65,6 +69,51 @@ def report_to_read(report: Report) -> ReportRead:
         source=dict(metadata.get("source") or {}),
         created_at=report.created_at,
     )
+
+
+def delete_report(db: Session, storage: ProjectStorage, report_id: uuid.UUID) -> None:
+    """Elimina un reporte, limpia la referencia en su tarea y borra sus archivos."""
+    report = get_report(db, report_id)
+    project_id = report.project_id
+    task_id = report.task_id
+    title = report.title
+    relative_paths = [
+        path for path in (report.json_path, report.csv_path, report.xlsx_path) if path
+    ]
+    record_audit_event(
+        db,
+        action="report.deleted",
+        entity_type="report",
+        entity_id=str(report_id),
+        project_id=project_id,
+        details={"title": title, "task_id": str(task_id) if task_id else None},
+    )
+    try:
+        if task_id is not None:
+            task = db.get(Task, task_id)
+            if task is not None and isinstance(task.result, dict):
+                updated_result = dict(task.result)
+                if updated_result.get("report_id") == str(report_id):
+                    updated_result["report_id"] = None
+                    updated_result["report_formats"] = []
+                    task.result = updated_result
+        db.delete(report)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    project_dir = storage.project_dir(project_id)
+    for relative in relative_paths:
+        candidate = (project_dir / relative).resolve()
+        if not candidate.is_relative_to(project_dir):
+            logger.warning("Ruta de reporte fuera del proyecto ignorada: %s", relative)
+            continue
+        try:
+            candidate.unlink(missing_ok=True)
+        except OSError:
+            logger.warning("No se pudo eliminar el archivo de reporte %s", candidate)
+    logger.info("Reporte eliminado id=%s proyecto=%s", report_id, project_id)
 
 
 def report_file_path(
