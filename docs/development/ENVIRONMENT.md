@@ -128,6 +128,16 @@ Las integraciones con AutoCAD, Revit y SketchUp quedan condicionadas a contar co
 - **Documentacion:** ADR-0009, `docs/development/RETENTION.md`, `API.md`, `TEST_PLAN.md`, `README.md`, `AGENTS.md`, `INDEX.md`, `CHANGELOG.md` y auditoria de robustez.
 - **Pendiente:** respaldos automaticos programados, PostgreSQL en CI, visor geometrico, ESLint/Prettier y CRUD de proyectos/archivos.
 
-## 14. Proximo registro
+## 14. Lint, formato y presupuesto de bundle (2026-12-17)
+
+- **Dependencias de desarrollo:** `eslint` 10.17, `@eslint/js` 10.0, `typescript-eslint` 8.76, `eslint-plugin-react-hooks` 7.1, `eslint-plugin-react-refresh` 0.5, `prettier` 3.10 y `globals` 17.15 en `apps/frontend`.
+- **Configuracion:** `eslint.config.js` (flat config con JS/TS, React Hooks y React Refresh) y `.prettierrc.json`/`.prettierignore`; se formateo `src/`, `e2e/` y configuraciones.
+- **Scripts:** `npm run lint`, `npm run format`, `npm run format:check`, `npm run bundle:check`; `npm run build` ejecuta `scripts/check-bundle.mjs` al final y falla si el total gzip supera 150 kB JS o 30 kB CSS (actual ~78 kB JS y ~4 kB CSS).
+- **CI y check:** el job `frontend` y `scripts/check.ps1` ejecutan lint y formato antes de typecheck, pruebas y build.
+- **Calidad:** 114 pruebas backend aprobadas y 1 opt-in de Ollama omitida; 17 pruebas frontend Vitest y 1 E2E Playwright aprobadas; `ruff`, `mypy`, `tsc`, ESLint, Prettier, build con presupuesto y E2E en verde.
+- **Documentacion:** ADR-0010, `FRONTEND.md`, `TEST_PLAN.md`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `INDEX.md` y `CHANGELOG.md`.
+- **Pendiente:** respaldos automaticos programados, PostgreSQL en CI, visor geometrico, accesibilidad con axe y CRUD de proyectos/archivos.
+
+## 15. Proximo registro
 
 Al iniciar la Fase 2 se registraran los planos DXF reales anonimizados, la ampliacion de la regresion geometrica, el visor de geometria y las pruebas de aceptacion con usuarios. Tambien se revisara la conveniencia de instalar PostgreSQL nativo.

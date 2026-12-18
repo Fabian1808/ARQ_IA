@@ -170,7 +170,7 @@ OpenCode las descubre automaticamente; tambien sirven como guia si trabajas con 
 - Verificacion completa: `.\scripts\check.ps1` (114 pruebas backend + 17 frontend, Ruff, mypy, typecheck y build)
 - Verificacion E2E opcional: `.\scripts\check.ps1 -WithE2E` (compila y ejecuta Playwright contra un servidor aislado)
 - Backend manual: `pytest`, `ruff check .`, `mypy .`
-- Frontend manual: `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`
+- Frontend manual: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run build` (incluye presupuesto de bundle), `npm run test:e2e`
 - Respaldo: `.\scripts\backup.ps1` y restauracion: `.\scripts\restore.ps1 <respaldo.zip> -Force` (ver `docs/development/BACKUP.md`)
 
 El prototipo del Dia 10 ya permite crear proyectos, cargar y analizar DXF (analisis asincrono con progreso y cancelacion), revisar areas/perimetros/advertencias/inventario, descargar reportes JSON/CSV/XLSX y conversar con el asistente local (ver `CHANGELOG.md` y `docs/development/FRONTEND.md`).

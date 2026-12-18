@@ -24,12 +24,11 @@ export function AnalysisView({ analysis, onOpenReports }: AnalysisViewProps) {
   const isFailed = analysis.status === "failed" || analysis.status === "cancelled";
   const failureMessage =
     typeof analysis.error?.message === "string" ? analysis.error.message : null;
-  const statusTone =
-    isFailed
-      ? "danger"
-      : analysis.status === "completed_with_warnings"
-        ? "warning"
-        : "ok";
+  const statusTone = isFailed
+    ? "danger"
+    : analysis.status === "completed_with_warnings"
+      ? "warning"
+      : "ok";
 
   const cards = [
     { label: "Polilineas", value: summary.detected },
@@ -75,9 +74,7 @@ export function AnalysisView({ analysis, onOpenReports }: AnalysisViewProps) {
         </div>
         <div>
           <span className="source-strip__label">Unidades DXF</span>
-          <strong>
-            {source ? `${source.units_label} (${source.units})` : "desconocidas"}
-          </strong>
+          <strong>{source ? `${source.units_label} (${source.units})` : "desconocidas"}</strong>
         </div>
         <div>
           <span className="source-strip__label">Version DXF</span>
@@ -129,9 +126,7 @@ export function AnalysisView({ analysis, onOpenReports }: AnalysisViewProps) {
             {analysis.results.length === 0 ? (
               <tr>
                 <td colSpan={9} className="muted">
-                  {isFailed
-                    ? "El analisis no genero resultados."
-                    : "No se detectaron polilineas."}
+                  {isFailed ? "El analisis no genero resultados." : "No se detectaron polilineas."}
                 </td>
               </tr>
             ) : (
@@ -151,9 +146,7 @@ export function AnalysisView({ analysis, onOpenReports }: AnalysisViewProps) {
                   <td>{result.area_m2 === null ? "—" : formatArea(result.area_m2, "m")}</td>
                   <td>{formatLength(result.perimeter, units)}</td>
                   <td>
-                    {result.perimeter_m === null
-                      ? "—"
-                      : formatLength(result.perimeter_m, "m")}
+                    {result.perimeter_m === null ? "—" : formatLength(result.perimeter_m, "m")}
                   </td>
                   <td>{result.has_bulges ? "Si" : "No"}</td>
                 </tr>
@@ -169,7 +162,9 @@ export function AnalysisView({ analysis, onOpenReports }: AnalysisViewProps) {
           <ul className="warning-list">
             {analysis.warnings.map((warning, index) => (
               <li key={`${warning.code}-${warning.entity_handle ?? index}`}>
-                <span className={`pill pill--${warning.severity === "error" ? "danger" : "warning"}`}>
+                <span
+                  className={`pill pill--${warning.severity === "error" ? "danger" : "warning"}`}
+                >
                   {severityLabel(warning.severity)}
                 </span>{" "}
                 <code>{warning.code}</code> — {warning.message}
@@ -264,8 +259,8 @@ export function AnalysisView({ analysis, onOpenReports }: AnalysisViewProps) {
 
       <div className="analysis__footer">
         <p className="muted">
-          El area es geometrica (contorno cerrado). No equivale al area util, no considera
-          huecos, espesores ni normativa.
+          El area es geometrica (contorno cerrado). No equivale al area util, no considera huecos,
+          espesores ni normativa.
         </p>
         {analysis.report_id ? (
           <div className="download-row">

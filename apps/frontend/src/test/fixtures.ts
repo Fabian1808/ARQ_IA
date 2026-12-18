@@ -81,7 +81,13 @@ export function makeAnalysis(overrides: Partial<Analysis> = {}): Analysis {
     inventory: {
       entity_counts: { LWPOLYLINE: 1 },
       layers: [
-        { name: "MUROS", color: 7, linetype: "Continuous", entity_count: 1, defined_in_table: true },
+        {
+          name: "MUROS",
+          color: 7,
+          linetype: "Continuous",
+          entity_count: 1,
+          defined_in_table: true,
+        },
         { name: "0", color: 7, linetype: "Continuous", entity_count: 0, defined_in_table: true },
       ],
       texts: [],

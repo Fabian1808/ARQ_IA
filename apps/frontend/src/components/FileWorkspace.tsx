@@ -99,8 +99,8 @@ export function FileWorkspace({
         <div>
           <h3>Cargar plano DXF</h3>
           <p className="muted">
-            El original se conserva intacto en <code>originals/</code>; el analisis trabaja
-            sobre una copia en <code>working/</code>. Maximo 100 MB.
+            El original se conserva intacto en <code>originals/</code>; el analisis trabaja sobre
+            una copia en <code>working/</code>. Maximo 100 MB.
           </p>
         </div>
         <label className="button button--primary upload-button">
@@ -133,9 +133,7 @@ export function FileWorkspace({
                 <li key={file.id}>
                   <button
                     type="button"
-                    className={`file-item${
-                      file.id === selectedFileId ? " file-item--active" : ""
-                    }`}
+                    className={`file-item${file.id === selectedFileId ? " file-item--active" : ""}`}
                     onClick={() => onSelectFile(file.id)}
                   >
                     <span className="file-item__name">{file.filename}</span>
@@ -157,9 +155,7 @@ export function FileWorkspace({
                       onClick={() => void onAnalyze(file.id)}
                       disabled={analysisLoading}
                     >
-                      {analysisLoading && file.id === selectedFileId
-                        ? "Analizando…"
-                        : "Analizar"}
+                      {analysisLoading && file.id === selectedFileId ? "Analizando…" : "Analizar"}
                     </button>
                   </div>
                 </li>
@@ -220,9 +216,7 @@ export function FileWorkspace({
                 onClick={() => void onLoadMoreTasks()}
                 disabled={loadingMoreTasks}
               >
-                {loadingMoreTasks
-                  ? "Cargando…"
-                  : `Cargar mas (${tasks.length} de ${tasksTotal})`}
+                {loadingMoreTasks ? "Cargando…" : `Cargar mas (${tasks.length} de ${tasksTotal})`}
               </button>
             </div>
           ) : null}
@@ -230,7 +224,11 @@ export function FileWorkspace({
       </div>
 
       {analysis && isActiveAnalysis(analysis.status) ? (
-        <section className="card analysis-progress" aria-live="polite" aria-label="Analisis en curso">
+        <section
+          className="card analysis-progress"
+          aria-live="polite"
+          aria-label="Analisis en curso"
+        >
           <div className="panel-heading">
             <div>
               <h3>{statusLabel(analysis.status)}</h3>
@@ -245,9 +243,7 @@ export function FileWorkspace({
               onClick={() => void handleCancel(analysis.task_id)}
               disabled={cancelBusy || analysis.status === "cancelling"}
             >
-              {cancelBusy || analysis.status === "cancelling"
-                ? "Cancelando…"
-                : "Cancelar analisis"}
+              {cancelBusy || analysis.status === "cancelling" ? "Cancelando…" : "Cancelar analisis"}
             </button>
           </div>
           <div
@@ -265,8 +261,8 @@ export function FileWorkspace({
             />
           </div>
           <p className="muted">
-            El analisis se ejecuta en segundo plano; puede seguir usando la interfaz o
-            cancelarlo. Los originales no se modifican.
+            El analisis se ejecuta en segundo plano; puede seguir usando la interfaz o cancelarlo.
+            Los originales no se modifican.
           </p>
         </section>
       ) : analysis ? (
@@ -277,8 +273,8 @@ export function FileWorkspace({
         <div className="empty">
           <h3>Sin analisis seleccionado</h3>
           <p className="muted">
-            Cargue un DXF o elija un analisis del historial para ver areas, perimetros,
-            advertencias e inventario.
+            Cargue un DXF o elija un analisis del historial para ver areas, perimetros, advertencias
+            e inventario.
           </p>
         </div>
       )}

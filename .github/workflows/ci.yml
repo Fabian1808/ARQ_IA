@@ -39,6 +39,10 @@ jobs:
           cache-dependency-path: apps/frontend/package-lock.json
       - name: Instalar dependencias
         run: npm ci --no-fund --no-audit
+      - name: Lint
+        run: npm run lint
+      - name: Formato
+        run: npm run format:check
       - name: Tipos
         run: npm run typecheck
       - name: Pruebas frontend

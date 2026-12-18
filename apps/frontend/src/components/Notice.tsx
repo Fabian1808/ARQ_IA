@@ -18,12 +18,7 @@ export function Notice({ kind, title, children, onClose }: NoticeProps) {
         <div className="notice__content">{children}</div>
       </div>
       {onClose ? (
-        <button
-          type="button"
-          className="notice__close"
-          onClick={onClose}
-          aria-label="Cerrar aviso"
-        >
+        <button type="button" className="notice__close" onClick={onClose} aria-label="Cerrar aviso">
           ×
         </button>
       ) : null}

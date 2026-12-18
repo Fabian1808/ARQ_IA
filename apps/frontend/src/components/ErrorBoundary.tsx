@@ -26,10 +26,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   private diagnostics(): string {
     const error = this.state.error;
-    const location =
-      typeof window !== "undefined" ? `${window.location.href}` : "sin ubicacion";
-    const agent =
-      typeof navigator !== "undefined" ? navigator.userAgent : "sin navegador";
+    const location = typeof window !== "undefined" ? `${window.location.href}` : "sin ubicacion";
+    const agent = typeof navigator !== "undefined" ? navigator.userAgent : "sin navegador";
     return [
       "ARQ-AI - diagnostico de interfaz",
       `fecha: ${new Date().toISOString()}`,
@@ -61,8 +59,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <section className="card">
             <h2>Algo salio mal en la interfaz</h2>
             <p className="muted">
-              Sus proyectos y archivos no se modificaron. Recargue la pagina para continuar;
-              si el problema persiste, copie el diagnostico y reportelo.
+              Sus proyectos y archivos no se modificaron. Recargue la pagina para continuar; si el
+              problema persiste, copie el diagnostico y reportelo.
             </p>
             <p className="error-fallback__message">
               <strong>Detalle:</strong> {error.message || "Error desconocido"}

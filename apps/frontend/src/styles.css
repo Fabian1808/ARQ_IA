@@ -34,7 +34,13 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family:
-    "Segoe UI", "Inter", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    "Segoe UI",
+    "Inter",
+    system-ui,
+    -apple-system,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
   font-size: 15px;
   line-height: 1.5;
 }
@@ -221,7 +227,10 @@ a {
   color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+  transition:
+    border-color 120ms ease,
+    transform 120ms ease,
+    box-shadow 120ms ease;
   font: inherit;
 }
 
@@ -438,7 +447,10 @@ a {
   font-size: 0.9rem;
   text-decoration: none;
   cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
 }
 
 .button:hover:not(:disabled) {

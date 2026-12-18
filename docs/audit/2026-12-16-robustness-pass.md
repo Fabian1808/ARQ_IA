@@ -23,7 +23,7 @@ Resultado verificado: **79 pruebas backend aprobadas** (mas 1 opt-in de Ollama o
 | P1-3 | Contratos TypeScript manuales | **Cerrado** | Prueba de contrato `apps/backend/tests/test_frontend_contract.py`: cada campo Pydantic usado por la UI debe existir en `apps/frontend/src/types.ts`; tambien verifica OpenAPI (`202` de analisis, cancelacion y `progress`) |
 | P1-4 | Sin E2E automatizado | **Cerrado** | Playwright (`apps/frontend/e2e/flow.spec.ts`) contra build + SQLite temporal + proveedor falso; servidor aislado `scripts/e2e_server.py`, job `e2e` en CI y `check.ps1 -WithE2E` |
 | P1-5 | PostgreSQL no validado | **Pendiente** | Sin servicio Postgres en CI |
-| P1-6 | Sin lint de frontend | **Pendiente** | Solo `tsc`; sin ESLint/Prettier |
+| P1-6 | Sin lint de frontend | **Cerrado** | ESLint 10 flat (`eslint.config.js`) con TypeScript, React Hooks y React Refresh; Prettier 3 (`format:check`); presupuesto gzip del bundle en `npm run build` (`scripts/check-bundle.mjs`, 150 kB JS / 30 kB CSS); CI y `check.ps1` actualizados (ADR-0010) |
 | P1-7 | Observabilidad minima | **Cerrado** | `X-Request-ID` en respuestas y errores, log de acceso con duracion, `/health/live` y `/health/ready` con DB/storage |
 | P1-8 | Crecimiento sin control | **Cerrado** | Deduplicacion por hash en la carga (`file.deduplicated`), politica `RETENTION_DAYS`/`RETENTION_KEEP_LATEST`, `app/services/retention.py` con plan/aplicacion y auditoria `retention.cleanup`, y `scripts/cleanup.py`/`cleanup.ps1` con simulacion por defecto y confirmacion `CONFIRMAR` (ADR-0009, `docs/development/RETENTION.md`) |
 | P1-9 | Chat sin control de concurrencia | **Cerrado** | Semaforo (`AI_MAX_CONCURRENT_REQUESTS`), espera acotada (`AI_QUEUE_TIMEOUT_SECONDS`), 503 `ai_busy` y auditoria `assistant.chat_busy` |
@@ -114,3 +114,12 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 - **Comando:** `scripts/cleanup.py` y `scripts/cleanup.ps1` simulan por defecto; `--apply` pide `CONFIRMAR`, `--yes` omite la confirmacion, `--json` devuelve resultado estructurado y se pueden sobrescribir `--days`, `--keep-latest`, `--database-url` y `--storage-root`.
 - **Verificacion:** 114 pruebas backend aprobadas (+1 opt-in de Ollama omitida), 17 pruebas frontend Vitest y 1 E2E Playwright aprobadas; `ruff`, `mypy`, `tsc`, Vitest, build de Vite y E2E en verde.
 - **Documentacion:** ADR-0009, `docs/development/RETENTION.md`, `API.md`, `TEST_PLAN.md`, `ENVIRONMENT.md`, `README.md`, `AGENTS.md`, `INDEX.md` y `CHANGELOG.md`.
+
+## 9. Actualizacion 2026-12-17 - Lint, formato y presupuesto de bundle (P1-6)
+
+- **ESLint 10 flat:** `apps/frontend/eslint.config.js` con `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks` y `eslint-plugin-react-refresh`; `npm run lint` sin errores (se corrigio un `no-useless-assignment` en `api.ts` y se documento una excepcion acotada para el reinicio de proyecto en `App.tsx`).
+- **Prettier 3:** `.prettierrc.json` y `.prettierignore`; `npm run format`/`format:check`; formato aplicado a `src/`, `e2e/` y configuraciones.
+- **Presupuesto de bundle:** `apps/frontend/scripts/check-bundle.mjs` integrado al final de `npm run build`; falla si el total gzip supera 150 kB JS o 30 kB CSS (actual: ~78 kB JS y ~4 kB CSS).
+- **CI y scripts:** `.github/workflows/ci.yml` y `scripts/check.ps1` ejecutan `lint` y `format:check` antes de typecheck, pruebas y build.
+- **Verificacion:** 114 pruebas backend aprobadas (+1 opt-in de Ollama omitida), 17 pruebas frontend Vitest, 1 E2E Playwright, `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
+- **Documentacion:** ADR-0010 y actualizacion de `FRONTEND.md`, `ENVIRONMENT.md`, `TEST_PLAN.md`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `INDEX.md` y `CHANGELOG.md`.

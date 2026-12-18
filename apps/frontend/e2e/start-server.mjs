@@ -11,14 +11,13 @@ const candidates = [
   path.join(root, ".venv", "Scripts", "python.exe"),
   path.join(root, ".venv", "bin", "python"),
 ].filter(Boolean);
-const python =
-  candidates.find((candidate) => candidate && existsSync(candidate)) ?? "python";
+const python = candidates.find((candidate) => candidate && existsSync(candidate)) ?? "python";
 
-const child = spawn(
-  python,
-  [path.join(root, "scripts", "e2e_server.py"), "--port", port],
-  { cwd: root, stdio: "inherit", env: process.env },
-);
+const child = spawn(python, [path.join(root, "scripts", "e2e_server.py"), "--port", port], {
+  cwd: root,
+  stdio: "inherit",
+  env: process.env,
+});
 
 const stop = () => {
   if (!child.killed) {

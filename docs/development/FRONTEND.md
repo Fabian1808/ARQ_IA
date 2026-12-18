@@ -1,8 +1,9 @@
 # ARQ-AI - Interfaz web (Dia 10 + refuerzo 2026-12-16 + analisis asincrono 2026-12-17)
 
-**Version:** 0.4 · **Fecha:** 2026-12-17\
+**Version:** 0.5 · **Fecha:** 2026-12-17\
 **Stack:** React 19 + TypeScript 5.9 + Vite 8\
-**Pruebas:** Vitest 5 + jsdom + Testing Library (17 pruebas) y Playwright E2E (1 flujo)
+**Pruebas:** Vitest 5 + jsdom + Testing Library (17 pruebas) y Playwright E2E (1 flujo)\
+**Calidad:** ESLint 10 + Prettier 3 y presupuesto de bundle en el build
 
 ## 1. Proposito
 
@@ -16,6 +17,11 @@ apps/frontend/
   package.json
   vite.config.ts        Configuracion de Vite/Vitest y base /app/ en build
   tsconfig.json
+  eslint.config.js      ESLint flat (JS/TS, React Hooks y React Refresh)
+  .prettierrc.json      Reglas de formato Prettier
+  .prettierignore       Excluye dist, reportes de Playwright y lockfile
+  scripts/
+    check-bundle.mjs    Presupuesto gzip del bundle (JS <= 150 kB, CSS <= 30 kB)
   src/
     main.tsx            Punto de entrada
     App.tsx             Estado y orquestacion de la aplicacion
@@ -51,12 +57,22 @@ apps/frontend/
 cd apps/frontend
 npm install
 npm run dev        # http://127.0.0.1:5173/
+npm run lint       # ESLint (flat config, TS, React Hooks/Refresh)
+npm run format     # Prettier --write
+npm run format:check  # verifica formato sin modificar
 npm run typecheck  # tsc --noEmit
 npm test           # Vitest, 17 pruebas
-npm run build      # typecheck + build en dist/
+npm run build      # typecheck + build en dist/ + presupuesto de bundle
+npm run bundle:check  # valida dist/assets contra el presupuesto gzip
 npm run preview    # vista previa del build
 npm run test:e2e   # build + Playwright (requiere Chrome o Chromium)
 ```
+
+### Calidad y presupuesto de bundle
+
+- **ESLint 10 (flat config):** `eslint.config.js` aplica `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks` (incluida la regla `set-state-in-effect`, con una excepcion documentada en el reinicio de proyecto de `App.tsx`) y `eslint-plugin-react-refresh`. `npm run lint` no admite errores.
+- **Prettier 3:** `.prettierrc.json` fija `printWidth: 100`, punto y coma, comillas dobles y coma final. `npm run format:check` se ejecuta en CI y en `scripts/check.ps1`.
+- **Presupuesto de bundle:** `scripts/check-bundle.mjs` se ejecuta al final de `npm run build`; falla si el total gzip de `dist/assets` supera **150 kB en JavaScript** o **30 kB en CSS**. El build actual ronda 78 kB JS y 4 kB CSS gzip, dejando margen para crecer sin descuidar el peso.
 
 ### Pruebas E2E
 
@@ -108,8 +124,11 @@ FastAPI monta `apps/frontend/dist` en `/app/` y redirige `/` a `/app/`. El build
 ## 7. Pruebas
 
 ```powershell
+npm run lint
+npm run format:check
 npm test
 npm run typecheck
+npm run build
 ```
 
 Cobertura funcional:
@@ -126,6 +145,7 @@ Cobertura funcional:
 - `ErrorBoundary`: mensaje de respaldo y copia de diagnostico al portapapeles.
 - Formato de numeros, areas, longitudes, bytes, unidades y hashes.
 - Contrato de tipos: `apps/backend/tests/test_frontend_contract.py` verifica en `pytest` que los campos de los esquemas Pydantic usados por la UI existan en `src/types.ts` y que OpenAPI exponga `202` en analisis, `POST /tasks/{task_id}/cancel` y `progress`.
+- Calidad estatica: `npm run lint` (ESLint) y `npm run format:check` (Prettier) en verde; `npm run build` verifica el presupuesto gzip del bundle.
 
 La validacion manual con backend real y Ollama se registro en `docs/development/ENVIRONMENT.md`. El flujo de aceptacion en navegador real se automatiza con Playwright (`e2e/flow.spec.ts`, ver ADR-0008).
 

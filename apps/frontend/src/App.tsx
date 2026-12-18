@@ -118,25 +118,28 @@ export function App() {
     };
   }, [showError]);
 
-  const refreshActivity = useCallback(async (projectId: string) => {
-    setActivityLoading(true);
-    try {
-      const [filesResult, tasksResult, reportsResult] = await Promise.all([
-        api.listFiles(projectId),
-        api.listTasks(projectId),
-        api.listReports(projectId),
-      ]);
-      setFiles(filesResult.items);
-      setTasks(tasksResult.items);
-      setTasksTotal(tasksResult.total);
-      setReports(reportsResult.items);
-      setReportsTotal(reportsResult.total);
-    } catch (error) {
-      showError(error, "No se pudo cargar la actividad del proyecto");
-    } finally {
-      setActivityLoading(false);
-    }
-  }, [showError]);
+  const refreshActivity = useCallback(
+    async (projectId: string) => {
+      setActivityLoading(true);
+      try {
+        const [filesResult, tasksResult, reportsResult] = await Promise.all([
+          api.listFiles(projectId),
+          api.listTasks(projectId),
+          api.listReports(projectId),
+        ]);
+        setFiles(filesResult.items);
+        setTasks(tasksResult.items);
+        setTasksTotal(tasksResult.total);
+        setReports(reportsResult.items);
+        setReportsTotal(reportsResult.total);
+      } catch (error) {
+        showError(error, "No se pudo cargar la actividad del proyecto");
+      } finally {
+        setActivityLoading(false);
+      }
+    },
+    [showError],
+  );
 
   const loadMoreTasks = useCallback(async () => {
     if (!selectedProjectId || loadingMore) {
@@ -176,6 +179,9 @@ export function App() {
     }
   }, [selectedProjectId, loadingMore, reports.length, showError]);
 
+  // Al cambiar de proyecto se reinicia deliberadamente el estado de la vista
+  // y se recarga la actividad desde la API.
+  /* eslint-disable react-hooks/set-state-in-effect -- reinicio de estado al cambiar de proyecto */
   useEffect(() => {
     analysisRunRef.current += 1;
     setAnalysisLoading(false);
@@ -199,6 +205,7 @@ export function App() {
     setTab("workspace");
     void refreshActivity(selectedProjectId);
   }, [selectedProjectId, refreshActivity]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const selectProject = (projectId: string) => {
     setNotice(null);
@@ -224,9 +231,7 @@ export function App() {
         return null;
       }
       if (Date.now() > deadline) {
-        throw new Error(
-          "El analisis tardo mas de lo esperado. Revise el estado en el historial.",
-        );
+        throw new Error("El analisis tardo mas de lo esperado. Revise el estado en el historial.");
       }
       await delay(ANALYSIS_POLL_MS);
       if (runId !== analysisRunRef.current) {
@@ -280,11 +285,15 @@ export function App() {
           setNotice({
             kind: "success",
             title: "Analisis completado",
-            message: `${result.summary.valid} ${
-              plural(result.summary.valid, "area valida", "areas validas")
-            } de ${result.summary.detected} ${
-              plural(result.summary.detected, "polilinea", "polilineas")
-            }.`,
+            message: `${result.summary.valid} ${plural(
+              result.summary.valid,
+              "area valida",
+              "areas validas",
+            )} de ${result.summary.detected} ${plural(
+              result.summary.detected,
+              "polilinea",
+              "polilineas",
+            )}.`,
           });
         }
         await refreshActivity(projectId);
@@ -371,9 +380,7 @@ export function App() {
     async (taskId: string) => {
       try {
         const result = await api.cancelTask(taskId);
-        setAnalysis((current) =>
-          current && current.task_id === taskId ? result : current,
-        );
+        setAnalysis((current) => (current && current.task_id === taskId ? result : current));
         if (selectedProjectId) {
           await refreshActivity(selectedProjectId);
         }
@@ -441,8 +448,8 @@ export function App() {
 
       <div className="disclaimer">
         Los resultados son mediciones geometricas asistidas. No sustituyen la revision de
-        arquitectos o ingenieros responsables, no certifican cumplimiento normativo y no
-        modifican los archivos originales.
+        arquitectos o ingenieros responsables, no certifican cumplimiento normativo y no modifican
+        los archivos originales.
       </div>
 
       <div className="app-body">
@@ -456,11 +463,7 @@ export function App() {
 
         <main className="main">
           {notice ? (
-            <Notice
-              kind={notice.kind}
-              title={notice.title}
-              onClose={() => setNotice(null)}
-            >
+            <Notice kind={notice.kind} title={notice.title} onClose={() => setNotice(null)}>
               {notice.message}
             </Notice>
           ) : null}
@@ -551,9 +554,7 @@ export function App() {
                     onLoadMoreTasks={loadMoreTasks}
                     onUpload={uploadFile}
                     onSelectFile={selectFile}
-                    onAnalyze={(fileId) =>
-                      runAnalysis(selectedProject.id, fileId)
-                    }
+                    onAnalyze={(fileId) => runAnalysis(selectedProject.id, fileId)}
                     onCancelAnalysis={cancelAnalysis}
                     onSelectTask={selectTask}
                     onOpenReports={() => setTab("reports")}
@@ -587,9 +588,8 @@ export function App() {
             <div className="empty empty--hero">
               <h2>Comience con un proyecto</h2>
               <p className="muted">
-                Cree un proyecto, cargue un plano DXF y ARQ-AI calculara areas y perimetros
-                con codigo determinista. Luego podra generar reportes y consultar al
-                asistente local.
+                Cree un proyecto, cargue un plano DXF y ARQ-AI calculara areas y perimetros con
+                codigo determinista. Luego podra generar reportes y consultar al asistente local.
               </p>
               <ol className="steps">
                 <li>Crear proyecto en el panel izquierdo.</li>
@@ -604,9 +604,7 @@ export function App() {
 
       <footer className="app-footer">
         <span>ARQ-AI · prototipo local · Fase 1 (Dia 10)</span>
-        <span>
-          Datos en este equipo · Ollama local · sin telemetria
-        </span>
+        <span>Datos en este equipo · Ollama local · sin telemetria</span>
       </footer>
     </div>
   );

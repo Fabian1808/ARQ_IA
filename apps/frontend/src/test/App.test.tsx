@@ -85,9 +85,7 @@ describe("App", () => {
     const { calls } = installFetchMock({
       "GET /ai/status": () => ({ body: makeAIStatus() }),
       "GET /projects": () => ({
-        body: createdOnce
-          ? { items: [created], total: 1, limit: 50, offset: 0 }
-          : emptyList,
+        body: createdOnce ? { items: [created], total: 1, limit: 50, offset: 0 } : emptyList,
       }),
       "POST /projects": () => {
         createdOnce = true;
@@ -203,14 +201,9 @@ describe("App", () => {
     await user.click(screen.getByRole("tab", { name: /Asistente/ }));
 
     const contextSelect = await screen.findByLabelText("Contexto de analisis");
-    await waitFor(() =>
-      expect(screen.getByRole("option", { name: /valida/ })).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByRole("option", { name: /valida/ })).toBeInTheDocument());
     await user.selectOptions(contextSelect, "task:t1");
-    await user.type(
-      screen.getByLabelText("Pregunta para el asistente"),
-      "¿Que area se calculo?",
-    );
+    await user.type(screen.getByLabelText("Pregunta para el asistente"), "¿Que area se calculo?");
     await user.click(screen.getByRole("button", { name: "Enviar" }));
 
     expect(await screen.findByText(reply.reply)).toBeInTheDocument();
@@ -251,16 +244,11 @@ describe("App", () => {
     render(<App />);
     await screen.findAllByText("Vivienda unifamiliar");
     await user.click(screen.getByRole("tab", { name: /Asistente/ }));
-    await user.type(
-      screen.getByLabelText("Pregunta para el asistente"),
-      "¿Hay areas?",
-    );
+    await user.type(screen.getByLabelText("Pregunta para el asistente"), "¿Hay areas?");
     await user.click(screen.getByRole("button", { name: "Enviar" }));
 
     expect(await screen.findByText("Error del asistente")).toBeInTheDocument();
-    expect(
-      screen.getAllByText(/El asistente IA no pudo responder/).length,
-    ).toBeGreaterThan(0);
+    expect(screen.getAllByText(/El asistente IA no pudo responder/).length).toBeGreaterThan(0);
     expect(screen.getByText(/ollama serve/)).toBeInTheDocument();
   });
 
@@ -359,9 +347,7 @@ describe("App", () => {
     expect(screen.getByText("3 analisis")).toBeInTheDocument();
     await user.click(loadTasks);
     expect(await screen.findByText(/3 advertencias/)).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Cargar mas (2 de 3)" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cargar mas (2 de 3)" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /Reportes/ }));
     expect(await screen.findByText("Reporte inicial")).toBeInTheDocument();
@@ -370,12 +356,8 @@ describe("App", () => {
     });
     await user.click(loadReports);
     expect(await screen.findByText("Reporte adicional")).toBeInTheDocument();
-    expect(
-      calls.some((call) => call.path === "/projects/p1/tasks?limit=20&offset=2"),
-    ).toBe(true);
-    expect(
-      calls.some((call) => call.path === "/projects/p1/reports?limit=20&offset=1"),
-    ).toBe(true);
+    expect(calls.some((call) => call.path === "/projects/p1/tasks?limit=20&offset=2")).toBe(true);
+    expect(calls.some((call) => call.path === "/projects/p1/reports?limit=20&offset=1")).toBe(true);
   });
 
   it("consulta el estado del analisis asincrono hasta completarlo", async () => {
@@ -438,16 +420,12 @@ describe("App", () => {
       target: { files: [file] },
     });
 
-    expect(
-      await screen.findByText(/El analisis se ejecuta en segundo plano/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/El analisis se ejecuta en segundo plano/)).toBeInTheDocument();
     expect(
       await screen.findByText("Resultado del analisis", {}, { timeout: 4000 }),
     ).toBeInTheDocument();
     expect(polls).toBeGreaterThanOrEqual(2);
-    expect(calls.some((call) => call.method === "GET" && call.path === "/tasks/t1")).toBe(
-      true,
-    );
+    expect(calls.some((call) => call.method === "GET" && call.path === "/tasks/t1")).toBe(true);
   });
 
   it("permite cancelar un analisis en curso", async () => {
@@ -517,9 +495,9 @@ describe("App", () => {
     await user.click(cancelButton);
 
     expect(await screen.findByText("Analisis cancelado")).toBeInTheDocument();
-    expect(
-      calls.some((call) => call.method === "POST" && call.path === "/tasks/t1/cancel"),
-    ).toBe(true);
+    expect(calls.some((call) => call.method === "POST" && call.path === "/tasks/t1/cancel")).toBe(
+      true,
+    );
   });
 
   it("permite navegar entre pestanas con el teclado", async () => {
@@ -542,9 +520,6 @@ describe("App", () => {
     expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "tab-reports");
 
     fireEvent.keyDown(reportsTab, { key: "End" });
-    expect(screen.getByRole("tab", { name: /Asistente/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(screen.getByRole("tab", { name: /Asistente/ })).toHaveAttribute("aria-selected", "true");
   });
 });

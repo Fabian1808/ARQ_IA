@@ -2,9 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const FIXTURE = "../../tests/fixtures/dxf/fx01_rect_closed_m.dxf";
 
-test("crea proyecto, analiza FX-01, descarga reporte y conserva actividad", async ({
-  page,
-}) => {
+test("crea proyecto, analiza FX-01, descarga reporte y conserva actividad", async ({ page }) => {
   const projectName = `E2E FX-01 ${Date.now()}`;
 
   await page.goto("/app/");
@@ -33,7 +31,10 @@ test("crea proyecto, analiza FX-01, descarga reporte y conserva actividad", asyn
 
   await page.reload();
   await expect(page.getByRole("heading", { name: projectName })).toBeVisible();
-  await page.getByRole("button", { name: /Completado/ }).first().click();
+  await page
+    .getByRole("button", { name: /Completado/ })
+    .first()
+    .click();
   await expect(page.getByRole("heading", { name: "Resultado del analisis" })).toBeVisible();
   await expect(page.getByText("20 m²").first()).toBeVisible();
 });

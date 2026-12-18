@@ -116,7 +116,7 @@ export function progressLabel(progress: string | null | undefined): string {
     cancelled: "Cancelado",
     cancelling: "Cancelando",
   };
-  return progress ? labels[progress] ?? progress : "En cola";
+  return progress ? (labels[progress] ?? progress) : "En cola";
 }
 
 export function progressPercent(progress: string | null | undefined): number {
@@ -128,7 +128,7 @@ export function progressPercent(progress: string | null | undefined): number {
     cancelling: 50,
     done: 100,
   };
-  return progress ? percents[progress] ?? 10 : 10;
+  return progress ? (percents[progress] ?? 10) : 10;
 }
 
 export function severityLabel(severity: string): string {

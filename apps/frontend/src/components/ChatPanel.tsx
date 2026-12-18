@@ -169,10 +169,7 @@ export function ChatPanel({
     setError(null);
     setBusy(true);
     setInput("");
-    setMessages((current) => [
-      ...current,
-      { id: nextMessageId(), role: "user", content: message },
-    ]);
+    setMessages((current) => [...current, { id: nextMessageId(), role: "user", content: message }]);
 
     const payload: Parameters<typeof api.chat>[1] = {
       message,
@@ -223,15 +220,13 @@ export function ChatPanel({
           <div>
             <h3>Asistente local</h3>
             <p className="muted">
-              Recibe solo un resumen verificado del analisis, nunca el DXF completo. No
-              ejecuta comandos ni modifica archivos.
+              Recibe solo un resumen verificado del analisis, nunca el DXF completo. No ejecuta
+              comandos ni modifica archivos.
             </p>
           </div>
           <div className="chat__head-actions">
             {aiStatus ? (
-              <span className={`pill pill--${aiBlocked ? "warning" : "ok"}`}>
-                {aiStatus.model}
-              </span>
+              <span className={`pill pill--${aiBlocked ? "warning" : "ok"}`}>{aiStatus.model}</span>
             ) : null}
             <button
               type="button"
@@ -272,8 +267,8 @@ export function ChatPanel({
 
         {!includeContext ? (
           <p className="inline-warning">
-            Sin contexto, el asistente solo conoce el nombre y la descripcion del proyecto.
-            No debe inventar areas ni unidades.
+            Sin contexto, el asistente solo conoce el nombre y la descripcion del proyecto. No debe
+            inventar areas ni unidades.
           </p>
         ) : null}
 
@@ -287,7 +282,8 @@ export function ChatPanel({
           <Notice kind="info" title="Ollama no esta listo">
             <p>
               Inicie el servicio con <code>ollama serve</code> y verifique el modelo{" "}
-              <code>{aiStatus.model}</code>. Estado: {aiStatus.available ? "servicio activo" : "sin conexion"}
+              <code>{aiStatus.model}</code>. Estado:{" "}
+              {aiStatus.available ? "servicio activo" : "sin conexion"}
               {aiStatus.model_available ? "" : " · modelo no instalado"}.{" "}
               <button type="button" className="button button--link" onClick={onRefreshAIStatus}>
                 Reintentar
@@ -365,9 +361,7 @@ export function ChatPanel({
         </label>
         <div className="chat__form-footer">
           <span className="muted">
-            {aiStatus
-              ? `Proveedor ${aiStatus.provider} · ${aiStatus.model}`
-              : "Proveedor local"}
+            {aiStatus ? `Proveedor ${aiStatus.provider} · ${aiStatus.model}` : "Proveedor local"}
           </span>
           <button
             type="submit"
@@ -404,8 +398,7 @@ function ReplyMeta({ reply }: { reply: ChatReply }) {
             {plural(context.summary.valid ?? 0, "valida", "validas")} de{" "}
             {context.summary.detected ?? 0}{" "}
             {plural(context.summary.detected ?? 0, "polilinea", "polilineas")} ·{" "}
-            {context.warnings_count}{" "}
-            {plural(context.warnings_count, "advertencia", "advertencias")}
+            {context.warnings_count} {plural(context.warnings_count, "advertencia", "advertencias")}
           </li>
           <li>
             Contexto: {formatNumber(context.context_chars, 0)} caracteres

@@ -52,6 +52,8 @@ if ($runBackend) {
 if ($runFrontend) {
     Push-Location (Join-Path $root "apps\frontend")
     try {
+        Invoke-Check "Frontend: lint" { & npm.cmd run lint }
+        Invoke-Check "Frontend: formato" { & npm.cmd run format:check }
         Invoke-Check "Frontend: typecheck" { & npm.cmd run typecheck }
         Invoke-Check "Frontend: tests" { & npm.cmd test }
         Invoke-Check "Frontend: build" { & npm.cmd run build }

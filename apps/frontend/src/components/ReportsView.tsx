@@ -32,8 +32,8 @@ export function ReportsView({
             ) : null}
           </h3>
           <p className="muted">
-            Cada analisis genera JSON y, opcionalmente, CSV y Excel con fuente, unidades,
-            tolerancia y advertencias.
+            Cada analisis genera JSON y, opcionalmente, CSV y Excel con fuente, unidades, tolerancia
+            y advertencias.
           </p>
         </div>
         <button
@@ -48,9 +48,7 @@ export function ReportsView({
 
       {reports.length === 0 ? (
         <div className="empty">
-          <p className="muted">
-            Aun no hay reportes. Analice un archivo DXF para generarlos.
-          </p>
+          <p className="muted">Aun no hay reportes. Analice un archivo DXF para generarlos.</p>
         </div>
       ) : (
         <ul className="report-list">
@@ -64,9 +62,7 @@ export function ReportsView({
                 <p className="report-card__source">
                   <strong>{report.source.filename ?? "Archivo sin nombre"}</strong> ·{" "}
                   {report.source.units_label ?? "unidades desconocidas"} · SHA-256{" "}
-                  <code title={report.source.file_hash}>
-                    {shortHash(report.source.file_hash)}
-                  </code>
+                  <code title={report.source.file_hash}>{shortHash(report.source.file_hash)}</code>
                 </p>
                 <p className="report-card__summary">
                   {report.summary.valid ?? 0}{" "}

@@ -12,14 +12,10 @@ import type {
   TaskListItem,
 } from "./types";
 
-const DEFAULT_BASE = import.meta.env.DEV
-  ? "http://127.0.0.1:8000/api/v1"
-  : "/api/v1";
+const DEFAULT_BASE = import.meta.env.DEV ? "http://127.0.0.1:8000/api/v1" : "/api/v1";
 
 /** URL base de la API; se puede cambiar con VITE_API_BASE_URL al compilar. */
-export const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL ?? DEFAULT_BASE
-).replace(/\/$/, "");
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? DEFAULT_BASE).replace(/\/$/, "");
 
 /** Documentacion interactiva del backend, en el mismo origen en produccion. */
 export const DOCS_URL = `${API_BASE.replace(/\/api\/v1$/, "")}/docs`;
@@ -77,7 +73,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   if (!response.ok) {
-    let payload: ErrorEnvelope | null = null;
+    let payload: ErrorEnvelope | null;
     try {
       payload = (await response.json()) as ErrorEnvelope;
     } catch {

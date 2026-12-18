@@ -30,8 +30,7 @@ export function installFetchMock(handlers: Record<string, MockHandler>) {
     );
     const path = `${url.pathname.replace(API_PREFIX, "")}${url.search}`;
     const method = (init?.method ?? "GET").toUpperCase();
-    const handler =
-      handlers[`${method} ${path}`] ?? handlers[`${method} ${path.split("?")[0]}`];
+    const handler = handlers[`${method} ${path}`] ?? handlers[`${method} ${path.split("?")[0]}`];
 
     let body: unknown = null;
     if (init?.body instanceof FormData) {

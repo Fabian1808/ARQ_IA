@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y corregido (2026-12-17 - Lint, formato y presupuesto de bundle en frontend)
+
+- **ESLint 10 flat (P1-6):** `apps/frontend/eslint.config.js` con `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks` y `eslint-plugin-react-refresh`; `npm run lint` sin errores. Se corrigio un `no-useless-assignment` en `api.ts` y se documento con `eslint-disable` acotado el reinicio de estado al cambiar de proyecto en `App.tsx`.
+- **Prettier 3:** `.prettierrc.json` y `.prettierignore`; `npm run format`/`format:check`; formato aplicado a `src/`, `e2e/` y archivos de configuracion.
+- **Presupuesto de bundle:** `apps/frontend/scripts/check-bundle.mjs` se ejecuta al final de `npm run build` y falla si el total gzip de `dist/assets` supera 150 kB JS o 30 kB CSS; tambien disponible con `npm run bundle:check`.
+- **CI y scripts:** `.github/workflows/ci.yml` y `scripts/check.ps1` ejecutan `lint` y `format:check` antes de typecheck, pruebas y build.
+- **Pruebas:** 114 pruebas backend aprobadas (+1 opt-in de Ollama omitida), 17 pruebas frontend Vitest y 1 E2E Playwright aprobadas; `ruff`, `mypy`, `tsc`, ESLint, Prettier, build con presupuesto y E2E en verde.
+- **Documentacion:** ADR-0010 y actualizacion de `FRONTEND.md`, `ENVIRONMENT.md`, `TEST_PLAN.md`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `INDEX.md` y `audit/2026-12-16-robustness-pass.md`.
+
 ### Añadido y corregido (2026-12-17 - Retencion, limpieza y deduplicacion por hash)
 
 - **Deduplicacion por hash (P1-8):** `POST /api/v1/projects/{project_id}/files` reutiliza el registro existente si el proyecto ya tiene un archivo con el mismo SHA-256 (misma respuesta `201`, mismo `id`), descarta el temporal y audita `file.deduplicated`; no crea otra copia en `originals/`, `working/` ni `manifests/`. El mismo contenido en otro proyecto crea un registro independiente.
