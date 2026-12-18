@@ -11,7 +11,7 @@
   --accent-soft: #e2f3f5;
   --ok: #1f7a4d;
   --ok-soft: #e3f5ea;
-  --warning: #9a6a09;
+  --warning: #7f5600;
   --warning-soft: #fdf3da;
   --danger: #a83232;
   --danger-soft: #fbe8e8;
@@ -22,6 +22,15 @@
 
 * {
   box-sizing: border-box;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.app-header :focus-visible {
+  outline-color: #f3f8fb;
 }
 
 html,

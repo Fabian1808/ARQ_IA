@@ -80,7 +80,7 @@ Carga la skill del area antes de tocar codigo de esa capa.
 - [ ] `pytest` en verde (actualmente 114 pruebas + 1 opt-in de Ollama).
 - [ ] `ruff` y `mypy` sin errores.
 - [ ] `tsc`, ESLint, Prettier, Vitest (17 pruebas) y build de Vite con presupuesto de bundle en verde.
-- [ ] E2E Playwright en verde si tocaste UI o flujos criticos (`.\scripts\check.ps1 -WithE2E`).
+- [ ] E2E Playwright en verde si tocaste UI o flujos criticos (`.\scripts\check.ps1 -WithE2E`), incluida la auditoria axe WCAG 2.1 A/AA.
 - [ ] Flujo manual probado si tocaste UI, IA o reportes.
 - [ ] Documentacion y changelog actualizados.
 - [ ] Sin cambios en fixtures, `data/`, `.env` ni secretos.

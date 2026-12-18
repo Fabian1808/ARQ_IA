@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y corregido (2026-12-17 - Accesibilidad automatizada con axe en E2E)
+
+- **Auditoria axe (P1-10):** `@axe-core/playwright` escanea con WCAG 2.1 A/AA el inicio, el workspace con analisis, Reportes y Asistente dentro de `apps/frontend/e2e/flow.spec.ts`; cualquier violacion falla la suite E2E. El primer escaneo detecto contraste insuficiente en `.pill--warning` (4.28:1) y se corrigio `--warning` a `#7f5600`.
+- **Teclado en navegador real:** el E2E valida `ArrowRight`, `End` y `Home` en el `tablist` con `aria-selected` y foco en la pestana activa.
+- **Foco visible:** regla global `:focus-visible` con anillo `--accent` y variante clara sobre la cabecera oscura.
+- **Pruebas:** 114 pruebas backend aprobadas (+1 opt-in de Ollama omitida), 17 pruebas frontend Vitest y 1 E2E Playwright con 4 escaneos axe aprobados; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
+- **Documentacion:** ADR-0011 y actualizacion de `FRONTEND.md`, `ENVIRONMENT.md`, `TEST_PLAN.md`, `INDEX.md` y `audit/2026-12-16-robustness-pass.md`.
+
 ### Añadido y corregido (2026-12-17 - Lint, formato y presupuesto de bundle en frontend)
 
 - **ESLint 10 flat (P1-6):** `apps/frontend/eslint.config.js` con `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks` y `eslint-plugin-react-refresh`; `npm run lint` sin errores. Se corrigio un `no-useless-assignment` en `api.ts` y se documento con `eslint-disable` acotado el reinicio de estado al cambiar de proyecto en `App.tsx`.

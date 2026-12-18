@@ -27,7 +27,7 @@ Resultado verificado: **79 pruebas backend aprobadas** (mas 1 opt-in de Ollama o
 | P1-7 | Observabilidad minima | **Cerrado** | `X-Request-ID` en respuestas y errores, log de acceso con duracion, `/health/live` y `/health/ready` con DB/storage |
 | P1-8 | Crecimiento sin control | **Cerrado** | Deduplicacion por hash en la carga (`file.deduplicated`), politica `RETENTION_DAYS`/`RETENTION_KEEP_LATEST`, `app/services/retention.py` con plan/aplicacion y auditoria `retention.cleanup`, y `scripts/cleanup.py`/`cleanup.ps1` con simulacion por defecto y confirmacion `CONFIRMAR` (ADR-0009, `docs/development/RETENTION.md`) |
 | P1-9 | Chat sin control de concurrencia | **Cerrado** | Semaforo (`AI_MAX_CONCURRENT_REQUESTS`), espera acotada (`AI_QUEUE_TIMEOUT_SECONDS`), 503 `ai_busy` y auditoria `assistant.chat_busy` |
-| P1-10 | Accesibilidad no automatizada | **Parcial** | Pestanas con `aria-controls`, foco, flechas/Home/End y pruebas; falta auditoria axe |
+| P1-10 | Accesibilidad no automatizada | **Cerrado** | Pestanas con `aria-controls`, foco, flechas/Home/End y pruebas; auditoria axe (WCAG 2.1 A/AA) en 4 estados dentro del E2E Playwright, foco visible global y correccion de contraste de `--warning` (ADR-0011) |
 | P2-10 | Sin error boundary en React | **Cerrado** | `ErrorBoundary` con recarga y copia de diagnostico; pruebas en Vitest |
 
 Tambien se corrigieron dos defectos detectados durante la revision:
@@ -123,3 +123,11 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 - **CI y scripts:** `.github/workflows/ci.yml` y `scripts/check.ps1` ejecutan `lint` y `format:check` antes de typecheck, pruebas y build.
 - **Verificacion:** 114 pruebas backend aprobadas (+1 opt-in de Ollama omitida), 17 pruebas frontend Vitest, 1 E2E Playwright, `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
 - **Documentacion:** ADR-0010 y actualizacion de `FRONTEND.md`, `ENVIRONMENT.md`, `TEST_PLAN.md`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `INDEX.md` y `CHANGELOG.md`.
+
+## 10. Actualizacion 2026-12-17 - Accesibilidad automatizada (P1-10)
+
+- **axe en E2E:** `@axe-core/playwright` escanea inicio, workspace con analisis, pestana Reportes y pestana Asistente con WCAG 2.1 A/AA; cualquier violacion falla `npm run test:e2e`.
+- **Teclado en navegador real:** el flujo E2E enfoca la pestana activa y verifica `ArrowRight`, `End` y `Home` con `aria-selected` y foco.
+- **Foco y contraste:** regla global `:focus-visible` con anillo `--accent` y variante clara sobre la cabecera; se corrigio `--warning` de `#9a6a09` a `#7f5600` tras detectar contraste 4.28:1 en `.pill--warning`.
+- **Verificacion:** 114 pruebas backend aprobadas (+1 opt-in de Ollama omitida), 17 pruebas frontend Vitest y 1 E2E Playwright con 4 escaneos axe aprobados; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
+- **Documentacion:** ADR-0011 y actualizacion de `FRONTEND.md`, `ENVIRONMENT.md`, `TEST_PLAN.md`, `INDEX.md` y `CHANGELOG.md`.

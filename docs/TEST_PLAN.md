@@ -40,7 +40,7 @@ Notas sobre fixtures:
 
 ## 3. Pruebas unitarias y de integracion implementadas (Fase 1, Dias 6-10 + refuerzo 2026-12-16)
 
-Estado actual: **114 pruebas backend aprobadas** (`pytest`, mas 1 de integracion real con Ollama omitida por defecto), **17 pruebas frontend** (`Vitest`) y **1 flujo E2E** (`Playwright`). El backend incluye pruebas de geometria, integracion de analisis/reportes, analisis asincrono con progreso y cancelacion, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor, respaldo/restauracion, retencion/limpieza con deduplicacion por hash y contrato de tipos con la interfaz. El frontend suma pruebas de historial de chat, navegacion de pestanas, paginacion incremental, `ErrorBoundary`, polling de tareas y cancelacion; Playwright valida el flujo de aceptacion en navegador real contra el build servido por FastAPI.
+Estado actual: **114 pruebas backend aprobadas** (`pytest`, mas 1 de integracion real con Ollama omitida por defecto), **17 pruebas frontend** (`Vitest`) y **1 flujo E2E** (`Playwright`). El backend incluye pruebas de geometria, integracion de analisis/reportes, analisis asincrono con progreso y cancelacion, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor, respaldo/restauracion, retencion/limpieza con deduplicacion por hash y contrato de tipos con la interfaz. El frontend suma pruebas de historial de chat, navegacion de pestanas, paginacion incremental, `ErrorBoundary`, polling de tareas y cancelacion; Playwright valida el flujo de aceptacion en navegador real contra el build servido por FastAPI, la navegacion por teclado y la accesibilidad con axe (WCAG 2.1 A/AA).
 
 Cobertura funcional:
 
@@ -117,6 +117,8 @@ Las pruebas usan `fetch` falso, por lo que son deterministas y no requieren back
 - Crea un proyecto desde la interfaz, carga `tests/fixtures/dxf/fx01_rect_closed_m.dxf` y espera el analisis asincrono.
 - Comprueba 20 m², 18 m y ausencia de advertencias.
 - Descarga el reporte XLSX y verifica la extension.
+- Ejecuta axe con WCAG 2.1 A/AA en inicio, workspace con analisis, Reportes y Asistente, exigiendo cero violaciones.
+- Recorre el `tablist` con flechas, Home y End comprobando `aria-selected` y foco en la pestana activa.
 - Recarga la pagina, recupera la actividad y vuelve a abrir el resultado del analisis.
 
 Ejecucion: `cd apps/frontend; npm run test:e2e` (o `.\scripts\check.ps1 -WithE2E`). En CI, el job `e2e` instala Chromium y ejecuta la prueba.

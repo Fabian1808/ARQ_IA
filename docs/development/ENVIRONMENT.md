@@ -138,6 +138,15 @@ Las integraciones con AutoCAD, Revit y SketchUp quedan condicionadas a contar co
 - **Documentacion:** ADR-0010, `FRONTEND.md`, `TEST_PLAN.md`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `INDEX.md` y `CHANGELOG.md`.
 - **Pendiente:** respaldos automaticos programados, PostgreSQL en CI, visor geometrico, accesibilidad con axe y CRUD de proyectos/archivos.
 
-## 15. Proximo registro
+## 15. Accesibilidad automatizada (2026-12-17)
+
+- **Dependencia de desarrollo:** `@axe-core/playwright` en `apps/frontend` para auditar WCAG 2.1 A/AA sobre el build real en Chrome/Chromium.
+- **E2E:** `apps/frontend/e2e/flow.spec.ts` escanea inicio, workspace con analisis, Reportes y Asistente, y valida la navegacion por teclado del `tablist` (flechas, Home, End) con foco y `aria-selected`.
+- **Estilos:** `:focus-visible` global con anillo `--accent` y variante clara en la cabecera; `--warning` pasa de `#9a6a09` a `#7f5600` para cumplir contraste 4.5:1 en `.pill--warning`.
+- **Calidad:** 114 pruebas backend aprobadas y 1 opt-in de Ollama omitida; 17 pruebas frontend Vitest y 1 E2E Playwright con 4 escaneos axe aprobados; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
+- **Documentacion:** ADR-0011, `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md` y `CHANGELOG.md`.
+- **Pendiente:** respaldos automaticos programados, PostgreSQL en CI, visor geometrico y CRUD de proyectos/archivos.
+
+## 16. Proximo registro
 
 Al iniciar la Fase 2 se registraran los planos DXF reales anonimizados, la ampliacion de la regresion geometrica, el visor de geometria y las pruebas de aceptacion con usuarios. Tambien se revisara la conveniencia de instalar PostgreSQL nativo.

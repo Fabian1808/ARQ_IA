@@ -3,7 +3,8 @@
 **Version:** 0.5 · **Fecha:** 2026-12-17\
 **Stack:** React 19 + TypeScript 5.9 + Vite 8\
 **Pruebas:** Vitest 5 + jsdom + Testing Library (17 pruebas) y Playwright E2E (1 flujo)\
-**Calidad:** ESLint 10 + Prettier 3 y presupuesto de bundle en el build
+**Calidad:** ESLint 10 + Prettier 3 y presupuesto de bundle en el build\
+**Accesibilidad:** `@axe-core/playwright` (WCAG 2.1 A/AA) en el flujo E2E
 
 ## 1. Proposito
 
@@ -76,7 +77,7 @@ npm run test:e2e   # build + Playwright (requiere Chrome o Chromium)
 
 ### Pruebas E2E
 
-`npm run test:e2e` compila la interfaz y ejecuta `apps/frontend/e2e/flow.spec.ts` contra un backend aislado (`scripts/e2e_server.py`) que usa SQLite y almacenamiento temporales, aplica migraciones Alembic y deshabilita la IA. El flujo crea un proyecto, carga `fx01_rect_closed_m.dxf`, espera el analisis asincrono, comprueba 20 m² / 18 m sin advertencias, descarga el XLSX, recarga y recupera la actividad y el resultado.
+`npm run test:e2e` compila la interfaz y ejecuta `apps/frontend/e2e/flow.spec.ts` contra un backend aislado (`scripts/e2e_server.py`) que usa SQLite y almacenamiento temporales, aplica migraciones Alembic y deshabilita la IA. El flujo crea un proyecto, carga `fx01_rect_closed_m.dxf`, espera el analisis asincrono, comprueba 20 m² / 18 m sin advertencias, descarga el XLSX, recarga y recupera la actividad y el resultado. Ademas ejecuta axe (WCAG 2.1 A/AA) en inicio, workspace con analisis, Reportes y Asistente, y valida la navegacion por teclado del `tablist` con flechas, Home y End.
 
 - En local se puede usar el Chrome instalado con `$env:ARQAI_E2E_CHANNEL="chrome"`; si no, Playwright usa su Chromium (`npx playwright install chromium`).
 - El puerto por defecto es `8010` (`ARQAI_E2E_PORT` lo cambia) y Python se busca en `.venv` o en `ARQAI_PYTHON`.
@@ -157,6 +158,9 @@ La API de proyectos devuelve tareas y reportes con `limit`/`offset`. La interfaz
 
 - Etiquetas asociadas en formularios, `aria-label` en cargas y chat, `role="tablist"`/`tab` con `aria-selected`, `aria-controls` y navegacion por flechas/Home/End; avisos con `role="alert"` o `status`.
 - Navegacion por teclado en formularios y botones; mensajes de error textuales ademas del color.
+- Foco visible global con `:focus-visible` (anillo `--accent` y variante clara sobre la cabecera oscura).
+- Auditoria automatizada de accesibilidad con `@axe-core/playwright` dentro del flujo E2E: escanea inicio, workspace con analisis, pestana Reportes y pestana Asistente con las etiquetas WCAG 2.1 A/AA y exige cero violaciones. El primer escaneo detecto y corrigio contraste insuficiente del texto de advertencia (`--warning` paso de `#9a6a09` a `#7f5600`).
+- El mismo E2E comprueba la navegacion del `tablist` con flechas, Home y End, y que el foco acompana a la pestana activa.
 - Diseno responsive: panel lateral en escritorio y columna unica en pantallas menores.
 - Textos en espanol y montos/unidades con formato local.
 - Fallback de error (`ErrorBoundary`) con recarga y diagnostico copiable.

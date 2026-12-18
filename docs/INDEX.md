@@ -39,6 +39,7 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | [`docs/decisions/0008-e2e-playwright-y-contrato-tipos.md`](decisions/0008-e2e-playwright-y-contrato-tipos.md) | E2E con Playwright, servidor aislado y contrato de tipos |
 | [`docs/decisions/0009-retencion-limpieza-deduplicacion.md`](decisions/0009-retencion-limpieza-deduplicacion.md) | Retencion, limpieza controlada y deduplicacion por hash |
 | [`docs/decisions/0010-lint-formato-y-presupuesto-frontend.md`](decisions/0010-lint-formato-y-presupuesto-frontend.md) | ESLint, Prettier y presupuesto de bundle en el frontend |
+| [`docs/decisions/0011-accesibilidad-axe-e2e.md`](decisions/0011-accesibilidad-axe-e2e.md) | Auditoria de accesibilidad con axe en el E2E |
 
 ### API y datos
 
