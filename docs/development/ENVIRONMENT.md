@@ -99,6 +99,15 @@ Las integraciones con AutoCAD, Revit y SketchUp quedan condicionadas a contar co
 - **Calidad:** 79 pruebas backend aprobadas y 1 opt-in de Ollama omitida; 15 pruebas frontend aprobadas; `ruff`, `mypy`, `tsc`, Vitest y build de Vite en verde. Workflow `.github/workflows/ci.yml` creado para ejecutar la misma verificacion en GitHub Actions.
 - **Pendiente:** analisis DXF asincrono con polling, respaldos automaticos programados, E2E automatizado, PostgreSQL en CI, retencion de datos y visor geometrico.
 
-## 11. Proximo registro
+## 11. Analisis DXF asincrono (2026-12-17)
+
+- **Nueva variable en `.env.example`:** `ANALYSIS_MAX_WORKERS=2` (tamano del `ThreadPoolExecutor` en proceso para analisis DXF).
+- **Backend:** `AnalysisJobRunner` con cola en proceso; `POST /files/{id}/analyze` responde `202 Accepted`; `progress` por etapas en `TaskResponse`/`TaskListItem`; `POST /tasks/{id}/cancel` con cancelacion cooperativa (`cancelling` -> `cancelled`), limpieza de reportes parciales y auditoria `task.cancel_requested`/`task.cancelled`; `recover_interrupted_tasks` cubre tambien `cancelling`.
+- **Frontend:** polling cada 400 ms hasta estado terminal, tarjeta de progreso con etapa y boton "Cancelar analisis", avisos diferenciados y refresco de actividad.
+- **Scripts:** `scripts/demo_seed.py` espera la finalizacion de la tarea.
+- **Calidad:** 84 pruebas backend aprobadas y 1 opt-in de Ollama omitida; 17 pruebas frontend aprobadas; `ruff`, `mypy`, `tsc`, Vitest y build de Vite en verde.
+- **Pendiente:** respaldos automaticos programados, E2E automatizado, PostgreSQL en CI, retencion de datos y visor geometrico; la cola es en memoria del proceso y no reanuda tareas interrumpidas.
+
+## 12. Proximo registro
 
 Al iniciar la Fase 2 se registraran los planos DXF reales anonimizados, la ampliacion de la regresion geometrica, el visor de geometria y las pruebas de aceptacion con usuarios. Tambien se revisara la conveniencia de instalar PostgreSQL nativo.

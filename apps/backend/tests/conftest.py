@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -52,6 +53,22 @@ def sha256_of(data: bytes) -> str:
 def get_state(client: TestClient) -> Any:
     """Accede a ``app.state`` sin depender del tipado interno de Starlette."""
     return client.app.state  # type: ignore[attr-defined]
+
+
+def wait_for_task(
+    client: TestClient, task_id: str, *, timeout: float = 10.0
+) -> dict[str, Any]:
+    """Espera a que una tarea asincrona salga de los estados activos."""
+    deadline = time.monotonic() + timeout
+    last: dict[str, Any] | None = None
+    while time.monotonic() < deadline:
+        response = client.get(f"/api/v1/tasks/{task_id}")
+        assert response.status_code == 200, response.text
+        last = response.json()
+        if last["status"] not in {"pending", "running", "cancelling"}:
+            return last
+        time.sleep(0.02)
+    raise AssertionError(f"La tarea {task_id} no termino en {timeout}s: {last}")
 
 
 @pytest.fixture()

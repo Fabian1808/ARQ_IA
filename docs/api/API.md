@@ -27,7 +27,7 @@
 }
 ```
 
-Codigos de error usados: `validation_error` (422), `not_found` (404), `unsupported_media_type` (415), `payload_too_large` (413), `invalid_input` (422), `invalid_path` (400), `service_unavailable` (503), `ai_unavailable` (503; detalle `ai_busy` si el modelo esta ocupado), `remote_not_allowed` (403), `unauthorized` (401), `internal_error` (500), `http_error` (otros).
+Codigos de error usados: `validation_error` (422), `not_found` (404), `unsupported_media_type` (415), `payload_too_large` (413), `invalid_input` (422), `invalid_path` (400), `conflict` (409), `service_unavailable` (503), `ai_unavailable` (503; detalle `ai_busy` si el modelo esta ocupado), `remote_not_allowed` (403), `unauthorized` (401), `internal_error` (500), `http_error` (otros).
 
 ## 2. Endpoints implementados
 
@@ -152,7 +152,7 @@ Metadatos de un archivo registrado o 404 `not_found`.
 
 ### POST `/api/v1/files/{file_id}/analyze`
 
-Analiza la copia de trabajo (`working/<file_id>.dxf`) en modo **solo lectura** y genera reportes. Nunca modifica el original.
+Encola el analisis de la copia de trabajo (`working/<file_id>.dxf`) en modo **solo lectura** y responde de inmediato. Nunca modifica el original. El analisis se ejecuta en segundo plano en una cola en proceso (`ANALYSIS_MAX_WORKERS`, 2 por defecto; ADR-0007).
 
 Cuerpo opcional (`application/json`); todos los campos tienen default `true`:
 
@@ -173,12 +173,12 @@ Cuerpo opcional (`application/json`); todos los campos tienen default `true`:
 Comportamiento:
 
 1. Resuelve el archivo (404 `not_found` si no existe) y su copia de trabajo.
-2. Lee el DXF con `ezdxf` (unidades desde `$INSUNITS`, capas, entidades, textos, bloques anidados, cotas, polilineas, limites y duplicados).
-3. Calcula area/perimetro de forma determinista (arcos con bulge incluidos) y detecta contornos abiertos, invalidos, autointersectados, duplicados y superpuestos.
+2. Crea la tarea en estado `pending` con `progress = "queued"` y la encola; registra auditoria `dxf.analysis_queued`.
+3. En segundo plano lee el DXF con `ezdxf` (unidades desde `$INSUNITS`, capas, entidades, textos, bloques anidados, cotas, polilineas, limites y duplicados), calcula area/perimetro de forma determinista (arcos con bulge incluidos) y detecta contornos abiertos, invalidos, autointersectados, duplicados y superpuestos.
 4. Persiste `tasks`, `task_runs` y `reports`, y registra auditoria (`dxf.analyzed`, `report.generated`).
 5. Escribe `reports/<report_id>.json` y, si se solicita, `exports/<report_id>.csv|xlsx`.
 
-Respuesta 201 (contrato `TaskResponse`):
+Respuesta 202 Accepted (contrato `TaskResponse` inicial; el resultado completo llega al consultar `GET /tasks/{task_id}`):
 
 ```json
 {
@@ -187,7 +187,42 @@ Respuesta 201 (contrato `TaskResponse`):
   "file_id": "uuid",
   "agent_id": "cad_agent",
   "action": "analyze_dxf",
-  "status": "completed | completed_with_warnings | failed",
+  "status": "pending",
+  "progress": "queued",
+  "execution_mode": "read_only",
+  "summary": {
+    "detected": 0, "valid": 0, "open": 0, "invalid": 0, "warnings": 0,
+    "entities_total": 0, "layers": 0, "texts": 0,
+    "blocks_definitions": 0, "block_inserts": 0
+  },
+  "results": [],
+  "inventory": {
+    "entity_counts": {},
+    "layers": [],
+    "texts": [],
+    "blocks": {"definitions": [], "inserts": [], "total_insert_entities": 0, "modelspace_inserts": 0},
+    "dimensions": []
+  },
+  "warnings": [],
+  "source": null,
+  "report_id": null,
+  "report_formats": ["json", "csv", "xlsx"],
+  "error": null,
+  "created_at": "2026-12-15T00:00:00Z",
+  "completed_at": null
+}
+```
+
+Cuando la tarea termina, `GET /api/v1/tasks/{task_id}` devuelve el mismo contrato con `status` terminal (`completed`, `completed_with_warnings`, `failed` o `cancelled`), `progress` (`done`, `failed` o `cancelled`), `results`, `inventory`, `source` y `report_id`:
+
+```json
+{
+  "task_id": "uuid",
+  "project_id": "uuid",
+  "file_id": "uuid",
+  "agent_id": "cad_agent",
+  "action": "analyze_dxf",
+  "status": "completed | completed_with_warnings | failed | cancelled",
   "execution_mode": "read_only",
   "summary": {
     "detected": 1, "valid": 1, "open": 0, "invalid": 0, "warnings": 0,
@@ -219,11 +254,14 @@ Respuesta 201 (contrato `TaskResponse`):
   },
   "report_id": "uuid",
   "report_formats": ["json", "csv", "xlsx"],
+  "progress": "done",
   "error": null,
   "created_at": "2026-12-15T00:00:00Z",
   "completed_at": "2026-12-15T00:00:01Z"
 }
 ```
+
+Etapas de `progress`: `queued`, `reading_dxf`, `analyzing_geometry`, `writing_reports`, `done`, `failed`, `cancelled`, `cancelling`. El campo es opcional en el contrato para mantener compatibilidad con tareas antiguas.
 
 Notas:
 
@@ -231,13 +269,14 @@ Notas:
 - Las polilineas abiertas no tienen area ni perimetro de contorno; se informa su longitud como dato auxiliar y la advertencia `open_polyline`.
 - Las advertencias incluyen `code`, `message`, `severity`, `entity_handle`, `layer` y `details`.
 - Limites de costo: si una polilinea supera `ANALYSIS_MAX_SELF_INTERSECTION_EDGES` (2000 por defecto) no se ejecuta el chequeo O(n^2) y se emite `self_intersection_check_skipped`; si el proyecto supera `ANALYSIS_MAX_OVERLAP_CONTOURS` (300) o `ANALYSIS_MAX_OVERLAP_EDGES` (20000) no se comparan superposiciones y se emite `overlap_check_skipped`. Las areas individuales se conservan, pero el resultado advierte que esa verificacion no se realizo.
-- Si el analisis falla antes de completar los reportes, los archivos parciales se eliminan y la tarea queda `failed`.
+- Si el analisis falla antes de completar los reportes, los archivos parciales se eliminan y la tarea queda `failed` con `error.code = "analysis_failed"`.
+- Si el proceso se reinicia con tareas activas, al arrancar se marcan como `failed` con error `interrupted` y auditoria `task.interrupted`; no se reanudan automaticamente.
 
 Cada advertencia usa uno de estos codigos: `open_polyline`, `self_intersection`, `self_intersection_check_skipped`, `invalid_contour`, `units_unknown`, `duplicate_entities`, `overlapping_contours`, `overlap_check_skipped`, `text_out_of_bounds`, `no_polylines`.
 
 ### GET `/api/v1/tasks/{task_id}`
 
-Devuelve el mismo contrato `TaskResponse` con el estado actual de la tarea (404 `not_found` si no existe).
+Devuelve el mismo contrato `TaskResponse` con el estado actual de la tarea (404 `not_found` si no existe). Es el endpoint de polling para las tareas `pending`/`running`/`cancelling`.
 
 ### GET `/api/v1/projects/{project_id}/tasks`
 
@@ -254,6 +293,7 @@ Lista paginada de tareas del proyecto, de la mas reciente a la mas antigua. Para
       "status": "completed",
       "summary": {"detected": 1, "valid": 1, "open": 0, "invalid": 0, "warnings": 0},
       "report_id": "uuid",
+      "progress": "done",
       "created_at": "2026-12-15T00:00:00Z",
       "completed_at": "2026-12-15T00:00:01Z"
     }
@@ -269,6 +309,17 @@ El cliente usa `GET /tasks/{task_id}` para obtener el resultado completo al sele
 ### POST `/api/v1/tasks/{task_id}/approve`
 
 Aprueba una tarea en estado `pending_approval` (flujo reservado para acciones con escritura; el analisis actual es `read_only` y termina en `completed*`). Respuesta `TaskResponse`; 409 `conflict` si la tarea no esta pendiente; 404 si no existe.
+
+### POST `/api/v1/tasks/{task_id}/cancel`
+
+Cancela un analisis en curso:
+
+- Si la tarea esta `pending`, la marca `cancelled` de inmediato y avisa al runner para que no la ejecute.
+- Si esta `running`, activa la cancelacion cooperativa y devuelve `status = "cancelling"`; el analisis se detiene en el siguiente punto de control (etapas o contornos), elimina reportes parciales y termina como `cancelled` con `error.code = "cancelled"`.
+- Si ya esta `cancelling`, devuelve el estado actual.
+- Si la tarea ya termino (`completed`, `completed_with_warnings`, `failed` o `cancelled`) o no esta en ejecucion en este proceso, responde 409 `conflict`; 404 si no existe.
+
+Audita `task.cancel_requested` (al pedir la detencion de una tarea en ejecucion) y `task.cancelled` (al completar la cancelacion). Respuesta `TaskResponse`.
 
 ### GET `/api/v1/reports/{report_id}`
 
@@ -415,6 +466,7 @@ Estado del proveedor sin lanzar error si Ollama esta apagado:
 
 - `GET /app/` sirve la interfaz compilada (si existe `apps/frontend/dist`); `/` redirige alli. En desarrollo se usa Vite en `http://127.0.0.1:5173/` con CORS habilitado para ese origen.
 - Al seleccionar un proyecto la interfaz restaura la ultima conversacion del asistente desde `GET /projects/{id}/chat/history` y guarda el `conversation_id` en `localStorage`; "Nueva conversacion" inicia un hilo limpio.
+- Tras `POST /files/{id}/analyze` la interfaz consulta `GET /tasks/{id}` cada 400 ms hasta un estado terminal, muestra la etapa (`progress`) y un boton "Cancelar analisis" que llama a `POST /tasks/{id}/cancel`; si la respuesta inicial ya es terminal no hace polling.
 - La interfaz carga las primeras 20 tareas y 20 reportes del proyecto y pide paginas siguientes con `GET /projects/{id}/tasks?limit=20&offset=N` y `GET /projects/{id}/reports?limit=20&offset=N` cuando se usa "Cargar mas"; los totales provienen del campo `total`.
 - La interfaz esta pensada para uso local y no envia `API_TOKEN`; si expone la API en red, los clientes deben autenticarse con la cabecera correspondiente.
 - Endpoints de Revit/SketchUp/MEP y RAG (fases posteriores).

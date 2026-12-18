@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { api, describeApiError, DOCS_URL } from "./api";
 import { AiStatusBadge } from "./components/AiStatusBadge";
@@ -20,6 +20,17 @@ import type {
 
 type TabId = "workspace" | "reports" | "assistant";
 const TAB_IDS: TabId[] = ["workspace", "reports", "assistant"];
+const ACTIVE_ANALYSIS_STATUSES = new Set(["pending", "running", "cancelling"]);
+const ANALYSIS_POLL_MS = 400;
+const ANALYSIS_POLL_TIMEOUT_MS = 180_000;
+
+function isActiveAnalysis(status: string): boolean {
+  return ACTIVE_ANALYSIS_STATUSES.has(status);
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
 
 interface AppNotice {
   kind: NoticeKind;
@@ -50,6 +61,7 @@ export function App() {
   const [aiStatusError, setAiStatusError] = useState<string | null>(null);
   const [notice, setNotice] = useState<AppNotice | null>(null);
   const [tab, setTab] = useState<TabId>("workspace");
+  const analysisRunRef = useRef(0);
 
   const selectedProject = useMemo(
     () => projects.find((project) => project.id === selectedProjectId) ?? null,
@@ -69,6 +81,12 @@ export function App() {
       setAiStatus(null);
       setAiStatusError(describeApiError(error));
     }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      analysisRunRef.current += 1;
+    };
   }, []);
 
   useEffect(() => {
@@ -159,6 +177,9 @@ export function App() {
   }, [selectedProjectId, loadingMore, reports.length, showError]);
 
   useEffect(() => {
+    analysisRunRef.current += 1;
+    setAnalysisLoading(false);
+    setUploading(false);
     if (!selectedProjectId) {
       setFiles([]);
       setTasks([]);
@@ -195,43 +216,89 @@ export function App() {
     });
   };
 
+  const waitForAnalysis = useCallback(async (initial: Analysis, runId: number) => {
+    let current = initial;
+    const deadline = Date.now() + ANALYSIS_POLL_TIMEOUT_MS;
+    while (isActiveAnalysis(current.status)) {
+      if (runId !== analysisRunRef.current) {
+        return null;
+      }
+      if (Date.now() > deadline) {
+        throw new Error(
+          "El analisis tardo mas de lo esperado. Revise el estado en el historial.",
+        );
+      }
+      await delay(ANALYSIS_POLL_MS);
+      if (runId !== analysisRunRef.current) {
+        return null;
+      }
+      current = await api.getTask(current.task_id);
+      if (runId !== analysisRunRef.current) {
+        return null;
+      }
+      setAnalysis(current);
+    }
+    return current;
+  }, []);
+
   const runAnalysis = useCallback(
     async (projectId: string, fileId: string) => {
+      const runId = ++analysisRunRef.current;
       setAnalysisLoading(true);
       setSelectedFileId(fileId);
+      setTab("workspace");
       try {
-        const result = await api.analyzeFile(fileId);
+        const initial = await api.analyzeFile(fileId);
+        if (runId !== analysisRunRef.current) {
+          return;
+        }
+        setAnalysis(initial);
+        setActiveTaskId(initial.task_id);
+        await refreshActivity(projectId);
+        const result = await waitForAnalysis(initial, runId);
+        if (!result) {
+          return;
+        }
         setAnalysis(result);
         setActiveTaskId(result.task_id);
-        setTab("workspace");
-        setNotice(
-          result.status === "failed"
-            ? {
-                kind: "error",
-                title: "El analisis fallo",
-                message:
-                  typeof result.error?.message === "string"
-                    ? result.error.message
-                    : "Revise las advertencias del analisis.",
-              }
-            : {
-                kind: "success",
-                title: "Analisis completado",
-                message: `${result.summary.valid} ${
-                  plural(result.summary.valid, "area valida", "areas validas")
-                } de ${result.summary.detected} ${
-                  plural(result.summary.detected, "polilinea", "polilineas")
-                }.`,
-              },
-        );
+        if (result.status === "failed") {
+          setNotice({
+            kind: "error",
+            title: "El analisis fallo",
+            message:
+              typeof result.error?.message === "string"
+                ? result.error.message
+                : "Revise las advertencias del analisis.",
+          });
+        } else if (result.status === "cancelled") {
+          setNotice({
+            kind: "info",
+            title: "Analisis cancelado",
+            message: "La tarea se detuvo y no se generaron reportes.",
+          });
+        } else {
+          setNotice({
+            kind: "success",
+            title: "Analisis completado",
+            message: `${result.summary.valid} ${
+              plural(result.summary.valid, "area valida", "areas validas")
+            } de ${result.summary.detected} ${
+              plural(result.summary.detected, "polilinea", "polilineas")
+            }.`,
+          });
+        }
         await refreshActivity(projectId);
       } catch (error) {
-        showError(error, "No se pudo analizar el archivo");
+        if (runId === analysisRunRef.current) {
+          showError(error, "No se pudo analizar el archivo");
+        }
       } finally {
-        setAnalysisLoading(false);
+        if (runId === analysisRunRef.current) {
+          setAnalysisLoading(false);
+        }
       }
     },
-    [refreshActivity, showError],
+    [refreshActivity, showError, waitForAnalysis],
   );
 
   const uploadFile = async (file: File) => {
@@ -257,6 +324,8 @@ export function App() {
   };
 
   const selectFile = (fileId: string) => {
+    analysisRunRef.current += 1;
+    setAnalysisLoading(false);
     setSelectedFileId(fileId);
     const latestTask = tasks.find((task) => task.file_id === fileId);
     if (latestTask) {
@@ -268,19 +337,52 @@ export function App() {
   };
 
   const selectTask = async (taskId: string) => {
+    const runId = ++analysisRunRef.current;
     setAnalysisLoading(true);
     setActiveTaskId(taskId);
     try {
-      const result = await api.getTask(taskId);
-      setAnalysis(result);
-      setSelectedFileId(result.file_id);
+      const initial = await api.getTask(taskId);
+      if (runId !== analysisRunRef.current) {
+        return;
+      }
+      setAnalysis(initial);
+      setSelectedFileId(initial.file_id);
       setTab("workspace");
+      const result = await waitForAnalysis(initial, runId);
+      if (!result) {
+        return;
+      }
+      setAnalysis(result);
+      if (isActiveAnalysis(initial.status) && selectedProjectId) {
+        await refreshActivity(selectedProjectId);
+      }
     } catch (error) {
-      showError(error, "No se pudo cargar el analisis");
+      if (runId === analysisRunRef.current) {
+        showError(error, "No se pudo cargar el analisis");
+      }
     } finally {
-      setAnalysisLoading(false);
+      if (runId === analysisRunRef.current) {
+        setAnalysisLoading(false);
+      }
     }
   };
+
+  const cancelAnalysis = useCallback(
+    async (taskId: string) => {
+      try {
+        const result = await api.cancelTask(taskId);
+        setAnalysis((current) =>
+          current && current.task_id === taskId ? result : current,
+        );
+        if (selectedProjectId) {
+          await refreshActivity(selectedProjectId);
+        }
+      } catch (error) {
+        showError(error, "No se pudo cancelar el analisis");
+      }
+    },
+    [selectedProjectId, refreshActivity, showError],
+  );
 
   const refreshReports = async () => {
     if (!selectedProjectId) {
@@ -452,6 +554,7 @@ export function App() {
                     onAnalyze={(fileId) =>
                       runAnalysis(selectedProject.id, fileId)
                     }
+                    onCancelAnalysis={cancelAnalysis}
                     onSelectTask={selectTask}
                     onOpenReports={() => setTab("reports")}
                   />

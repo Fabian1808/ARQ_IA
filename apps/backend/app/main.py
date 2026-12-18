@@ -25,6 +25,7 @@ from app.core.security import (
     token_matches,
 )
 from app.services.ai import build_provider
+from app.services.analysis_jobs import AnalysisJobRunner
 from app.services.storage import ProjectStorage
 from app.services.tasks import recover_interrupted_tasks
 
@@ -43,6 +44,7 @@ def create_app(settings: Settings | None = None, *, init_db: bool = False) -> Fa
     session_factory = create_session_factory(engine)
     storage = ProjectStorage(settings.storage_root)
     chat_semaphore = threading.BoundedSemaphore(max(1, settings.ai_max_concurrent_requests))
+    analysis_runner = AnalysisJobRunner(session_factory, storage, settings)
 
     if init_db:
         from app import models  # noqa: F401  (registra las tablas en Base.metadata)
@@ -68,8 +70,11 @@ def create_app(settings: Settings | None = None, *, init_db: bool = False) -> Fa
             settings.database_url.split("://", 1)[0],
             storage.root,
         )
-        yield
-        engine.dispose()
+        try:
+            yield
+        finally:
+            analysis_runner.shutdown()
+            engine.dispose()
 
     application = FastAPI(
         title=settings.app_name,
@@ -86,6 +91,7 @@ def create_app(settings: Settings | None = None, *, init_db: bool = False) -> Fa
     application.state.storage = storage
     application.state.ai_provider = build_provider(settings)
     application.state.chat_semaphore = chat_semaphore
+    application.state.analysis_runner = analysis_runner
 
     @application.middleware("http")
     async def _request_context(

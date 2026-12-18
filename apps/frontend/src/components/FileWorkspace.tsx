@@ -1,8 +1,33 @@
 import { type ChangeEvent, useRef, useState } from "react";
 
-import { formatBytes, formatDate, plural, shortHash, statusLabel } from "../format";
+import {
+  formatBytes,
+  formatDate,
+  plural,
+  progressLabel,
+  progressPercent,
+  shortHash,
+  statusLabel,
+} from "../format";
 import type { Analysis, StoredFile, TaskListItem } from "../types";
 import { AnalysisView } from "./AnalysisView";
+
+function isActiveAnalysis(status: string): boolean {
+  return status === "pending" || status === "running" || status === "cancelling";
+}
+
+function taskTone(status: string): string {
+  if (status === "failed" || status === "cancelled") {
+    return "danger";
+  }
+  if (status === "completed_with_warnings") {
+    return "warning";
+  }
+  if (isActiveAnalysis(status)) {
+    return "neutral";
+  }
+  return "ok";
+}
 
 interface FileWorkspaceProps {
   files: StoredFile[];
@@ -18,6 +43,7 @@ interface FileWorkspaceProps {
   onUpload: (file: File) => Promise<void>;
   onSelectFile: (fileId: string) => void;
   onAnalyze: (fileId: string) => Promise<void>;
+  onCancelAnalysis: (taskId: string) => Promise<void>;
   onSelectTask: (taskId: string) => Promise<void>;
   onOpenReports: () => void;
 }
@@ -36,11 +62,22 @@ export function FileWorkspace({
   onUpload,
   onSelectFile,
   onAnalyze,
+  onCancelAnalysis,
   onSelectTask,
   onOpenReports,
 }: FileWorkspaceProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
+
+  const handleCancel = async (taskId: string) => {
+    setCancelBusy(true);
+    try {
+      await onCancelAnalysis(taskId);
+    } finally {
+      setCancelBusy(false);
+    }
+  };
 
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -158,7 +195,7 @@ export function FileWorkspace({
                     onClick={() => void onSelectTask(task.task_id)}
                   >
                     <span className="task-item__head">
-                      <span className={`pill pill--${task.status === "failed" ? "danger" : "ok"}`}>
+                      <span className={`pill pill--${taskTone(task.status)}`}>
                         {statusLabel(task.status)}
                       </span>
                       <span className="muted">{formatDate(task.created_at)}</span>
@@ -192,7 +229,47 @@ export function FileWorkspace({
         </section>
       </div>
 
-      {analysis ? (
+      {analysis && isActiveAnalysis(analysis.status) ? (
+        <section className="card analysis-progress" aria-live="polite" aria-label="Analisis en curso">
+          <div className="panel-heading">
+            <div>
+              <h3>{statusLabel(analysis.status)}</h3>
+              <p className="muted">
+                Etapa: <strong>{progressLabel(analysis.progress)}</strong> · tarea{" "}
+                <code>{analysis.task_id.slice(0, 8)}</code>
+              </p>
+            </div>
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() => void handleCancel(analysis.task_id)}
+              disabled={cancelBusy || analysis.status === "cancelling"}
+            >
+              {cancelBusy || analysis.status === "cancelling"
+                ? "Cancelando…"
+                : "Cancelar analisis"}
+            </button>
+          </div>
+          <div
+            className="progress-bar"
+            role="progressbar"
+            aria-label="Progreso del analisis"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progressPercent(analysis.progress)}
+            aria-valuetext={progressLabel(analysis.progress)}
+          >
+            <span
+              className="progress-bar__fill"
+              style={{ width: `${progressPercent(analysis.progress)}%` }}
+            />
+          </div>
+          <p className="muted">
+            El analisis se ejecuta en segundo plano; puede seguir usando la interfaz o
+            cancelarlo. Los originales no se modifican.
+          </p>
+        </section>
+      ) : analysis ? (
         <div className="card card--flush">
           <AnalysisView analysis={analysis} onOpenReports={onOpenReports} />
         </div>

@@ -15,7 +15,7 @@ Resultado verificado: **79 pruebas backend aprobadas** (mas 1 opt-in de Ollama o
 | ID | Hallazgo | Estado | Evidencia |
 | --- | --- | --- | --- |
 | P0-1 | Sin integracion continua | **Cerrado** | `.github/workflows/ci.yml`: backend (Python 3.13, pytest, Ruff, mypy) y frontend (Node 22, typecheck, Vitest, build) |
-| P0-2 | Analisis DXF sincrono y sin limites | **Parcial** | Limites configurables de autointerseccion/superposicion con advertencias explicitas, limpieza de reportes parciales y validacion DXF por cabecera acotada; falta cola asincrona con polling |
+| P0-2 | Analisis DXF sincrono y sin limites | **Cerrado** | Limites configurables de autointerseccion/superposicion con advertencias explicitas, limpieza de reportes parciales y validacion DXF por cabecera acotada; ademas cola en proceso con `202 Accepted`, estados `pending`/`running`/`cancelled`, `progress` por etapas, polling en la UI y cancelacion cooperativa (ADR-0007) |
 | P0-3 | Sin control de acceso ni proteccion de red | **Cerrado para API local** | Bloqueo de clientes no loopback (403 `remote_not_allowed`), `ALLOW_REMOTE=true` explicito y `API_TOKEN` opcional (401 `unauthorized`); la UI integrada no envia token y se documenta como local |
 | P0-4 | Sin respaldo ni restauracion | **Cerrado** | `scripts/backup.ps1`, `scripts/restore.ps1` y `scripts/backup_restore.py`: ZIP con `manifest.json`, SHA-256 por archivo, copia SQLite en linea, validacion completa, respaldo previo y guia `docs/development/BACKUP.md` |
 | P1-1 | Actividad truncada sin paginacion | **Cerrado** | Historial y reportes cargan 20 entradas y ofrecen "Cargar mas (X de Y)" con `limit`/`offset`; contadores con `total` del backend |
@@ -84,8 +84,17 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 
 ## 5. Siguientes pasos recomendados
 
-1. **P0-2 completo:** convertir el analisis en tarea de fondo con estados `pending`/`running`/`completed` y polling desde la UI (las tablas ya existen).
+1. **P0-2 completo:** cerrado el 2026-12-17 con la cola en proceso, polling y cancelacion (ver seccion 6 y ADR-0007).
 2. **P1-4 / P1-5:** E2E con Playwright y validacion de migraciones en PostgreSQL dentro de CI.
 3. **P2-6:** visor 2D de solo lectura para revisar contornos y advertencias sin confiar solo en la tabla.
 4. **Operacion:** programar respaldos automaticos (Programador de tareas), politica de retencion/limpieza y respaldo de PostgreSQL con `pg_dump`.
 5. **Seguridad de red:** definir si la UI atendera equipos remotos; en ese caso agregar manejo de token en el cliente y descargas autenticadas.
+
+## 6. Actualizacion 2026-12-17 - cierre de P0-2 (analisis asincrono)
+
+- **Backend:** `app/services/analysis_jobs.py` (`AnalysisJobRunner`) encola el analisis en un `ThreadPoolExecutor` acotado por `ANALYSIS_MAX_WORKERS`; `POST /api/v1/files/{file_id}/analyze` responde `202 Accepted` con la tarea `pending`; `GET /api/v1/tasks/{task_id}` refleja `progress` (`queued`, `reading_dxf`, `analyzing_geometry`, `writing_reports`, `done`/`failed`/`cancelled`); `POST /api/v1/tasks/{task_id}/cancel` cancela tareas pendientes y solicita cancelacion cooperativa en ejecucion (`cancelling` -> `cancelled`) con limpieza de reportes parciales y auditoria (`task.cancel_requested`, `task.cancelled`).
+- **Frontend:** `api.analyzeFile` acepta `202`; `App.tsx` hace polling cada 400 ms hasta estado terminal con proteccion contra carreras/cambio de proyecto; `FileWorkspace.tsx` muestra etapa, barra de progreso y boton "Cancelar analisis"; `AnalysisView.tsx` distingue tareas fallidas/canceladas.
+- **Scripts y pruebas:** `scripts/demo_seed.py` espera la finalizacion de la tarea; se agregaron 5 pruebas backend en `test_async_analysis.py` (flujo pendiente->completado, fallo con limpieza, cancelacion en ejecucion, cancelacion pendiente y conflicto en tarea terminada) y 2 pruebas frontend (polling y cancelacion).
+- **Verificacion:** 84 pruebas backend aprobadas (+1 opt-in de Ollama omitida), 17 pruebas frontend aprobadas, `ruff`, `mypy`, `tsc` y build de Vite en verde.
+- **Documentacion:** ADR-0007, `API.md`, `ARCHITECTURE.md`, `DATA_MODEL.md`, `FRONTEND.md`, `TEST_PLAN.md`, `ENVIRONMENT.md`, `README.md`, `AGENTS.md`, `INDEX.md`, `CHANGELOG.md` y `.env.example` actualizados.
+- **Limite conocido:** la cola vive en la memoria del proceso; con varios procesos Uvicorn cada uno tendria su propia cola y la cancelacion solo alcanza al proceso que ejecuta la tarea. Las tareas interrumpidas por un reinicio se marcan como `failed` (`interrupted`) y no se reanudan.

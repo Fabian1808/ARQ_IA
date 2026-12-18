@@ -1,8 +1,8 @@
-# ARQ-AI - Interfaz web (Dia 10 + refuerzo 2026-12-16)
+# ARQ-AI - Interfaz web (Dia 10 + refuerzo 2026-12-16 + analisis asincrono 2026-12-17)
 
-**Version:** 0.2 · **Fecha:** 2026-12-16\
+**Version:** 0.3 · **Fecha:** 2026-12-17\
 **Stack:** React 19 + TypeScript 5.9 + Vite 8\
-**Pruebas:** Vitest 5 + jsdom + Testing Library (15 pruebas)
+**Pruebas:** Vitest 5 + jsdom + Testing Library (17 pruebas)
 
 ## 1. Proposito
 
@@ -48,7 +48,7 @@ cd apps/frontend
 npm install
 npm run dev        # http://127.0.0.1:5173/
 npm run typecheck  # tsc --noEmit
-npm test           # Vitest, 15 pruebas
+npm test           # Vitest, 17 pruebas
 npm run build      # typecheck + build en dist/
 npm run preview    # vista previa del build
 ```
@@ -78,7 +78,7 @@ FastAPI monta `apps/frontend/dist` en `/app/` y redirige `/` a `/app/`. El build
 
 1. **Proyecto:** listado, creacion con nombre/descripcion/disciplinas y seleccion. Al cambiar de proyecto se cargan archivos, tareas y reportes.
 2. **Carga DXF:** validacion de extension en cliente y servidor; se muestra tamano, version y SHA-256. Tras cargar, se ejecuta el analisis automaticamente.
-3. **Analisis:** resumen (polilineas, validas, abiertas, invalidas, advertencias, entidades, capas, textos), fuente, unidades `$INSUNITS`, version DXF, tolerancia, tabla de areas/perimetros en unidades del dibujo y en m²/m cuando se conocen, advertencias e inventario. El inventario de capas incluye las capas usadas por entidades aunque falten en la tabla `LAYER` del DXF; se marcan como "capa implicita" para distinguirlas de las definidas.
+3. **Analisis:** tras cargar el DXF se envia `POST /files/{id}/analyze` (respuesta `202` con tarea `pending`); la interfaz consulta `GET /tasks/{id}` cada 400 ms hasta un estado terminal, muestra la etapa (`progress`) con barra de progreso y permite cancelar con `POST /tasks/{id}/cancel`. Si el analisis termina, muestra resumen (polilineas, validas, abiertas, invalidas, advertencias, entidades, capas, textos), fuente, unidades `$INSUNITS`, version DXF, tolerancia, tabla de areas/perimetros en unidades del dibujo y en m²/m cuando se conocen, advertencias e inventario. El inventario de capas incluye las capas usadas por entidades aunque falten en la tabla `LAYER` del DXF; se marcan como "capa implicita" para distinguirlas de las definidas. Los estados `failed` y `cancelled` se muestran con aviso y sin resultados.
 4. **Reportes:** descarga directa JSON/CSV/XLSX desde el resultado y listado paginado del proyecto.
 5. **Asistente:** contexto automatico (ultimo analisis), tarea o reporte; opcion de desactivar el contexto; conversacion con `conversation_id`; restauracion del historial por proyecto desde el backend y boton "Nueva conversacion"; respuesta con proveedor, modelo, duracion, tokens y detalle del contexto enviado. Si Ollama no esta disponible o el semaforo de concurrencia devuelve `ai_busy`, se muestra un aviso accionable y el error 503 del backend.
 6. **Resiliencia:** `ErrorBoundary` envuelve la aplicacion; ante un error de render muestra un mensaje, permite recargar y copiar un diagnostico (fecha, URL, navegador, error y pila) sin dejar la pantalla en blanco.
@@ -104,6 +104,7 @@ Cobertura funcional:
 - Carga inicial de proyectos, actividad y estado de IA.
 - Creacion de proyecto y seleccion posterior.
 - Carga de un DXF simulado, analisis automatico, visualizacion de 20 m²/18 m, advertencia y enlace XLSX; pestana de reportes con enlace CSV.
+- Analisis asincrono: la UI recibe `202` `pending`, consulta `GET /tasks/{id}` hasta `completed` y muestra la etapa; tambien cubre cancelacion con `POST /tasks/{id}/cancel` y aviso "Analisis cancelado".
 - Chat con contexto de tarea (`task_id`), historial local y metadatos del contexto.
 - Error 503 del asistente con mensaje que indica `ollama serve`.
 - Restauracion del historial del asistente desde el backend y reinicio con "Nueva conversacion".

@@ -92,6 +92,8 @@ export function statusLabel(status: string): string {
     completed: "Completado",
     completed_with_warnings: "Completado con advertencias",
     failed: "Fallido",
+    cancelled: "Cancelado",
+    cancelling: "Cancelando",
     running: "En ejecucion",
     pending: "Pendiente",
     pending_approval: "Pendiente de aprobacion",
@@ -101,6 +103,32 @@ export function statusLabel(status: string): string {
     invalid: "Invalido",
   };
   return labels[status] ?? status;
+}
+
+export function progressLabel(progress: string | null | undefined): string {
+  const labels: Record<string, string> = {
+    queued: "En cola",
+    reading_dxf: "Leyendo DXF",
+    analyzing_geometry: "Calculando geometria",
+    writing_reports: "Generando reportes",
+    done: "Completado",
+    failed: "Fallido",
+    cancelled: "Cancelado",
+    cancelling: "Cancelando",
+  };
+  return progress ? labels[progress] ?? progress : "En cola";
+}
+
+export function progressPercent(progress: string | null | undefined): number {
+  const percents: Record<string, number> = {
+    queued: 10,
+    reading_dxf: 35,
+    analyzing_geometry: 65,
+    writing_reports: 85,
+    cancelling: 50,
+    done: 100,
+  };
+  return progress ? percents[progress] ?? 10 : 10;
 }
 
 export function severityLabel(severity: string): string {

@@ -79,9 +79,9 @@ Tarea de agente (por ahora el agente CAD en modo solo lectura).
 | `file_id` | UUID (FK -> `files.id`, ON DELETE SET NULL, nullable, indexado) | |
 | `agent_id` | VARCHAR(50) | p. ej. `cad_agent` |
 | `action` | VARCHAR(100) | p. ej. `analyze_dxf` |
-| `status` | VARCHAR(32) | `running`, `completed`, `completed_with_warnings`, `failed`, `pending_approval`, `approved` |
+| `status` | VARCHAR(32) | `pending`, `running`, `cancelling`, `cancelled`, `completed`, `completed_with_warnings`, `failed`, `pending_approval`, `approved` |
 | `execution_mode` | VARCHAR(32) | `read_only` en el analisis actual |
-| `input_data` | JSON | entradas de la tarea |
+| `input_data` | JSON | entradas de la tarea y etapa actual (`progress`) |
 | `options` | JSON | opciones de analisis solicitadas |
 | `summary` | JSON | resumen de resultados |
 | `result` | JSON | contrato completo de respuesta (nullable) |

@@ -152,6 +152,13 @@ export const api = {
     return request(`/tasks/${encodeURIComponent(taskId)}`);
   },
 
+  cancelTask(taskId: string): Promise<Analysis> {
+    return request(`/tasks/${encodeURIComponent(taskId)}/cancel`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+  },
+
   listTasks(projectId: string, limit = 20, offset = 0): Promise<Paginated<TaskListItem>> {
     return request(
       `/projects/${encodeURIComponent(projectId)}/tasks?limit=${limit}&offset=${offset}`,

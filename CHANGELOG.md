@@ -4,6 +4,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y corregido (2026-12-17 - Analisis DXF asincrono, progreso y cancelacion)
+
+- **Cola de analisis en proceso (P0-2):** `app/services/analysis_jobs.py` (`AnalysisJobRunner`) ejecuta los analisis DXF en un `ThreadPoolExecutor` acotado por `ANALYSIS_MAX_WORKERS` (2 por defecto), con sesion SQLAlchemy propia por trabajo y apagado ordenado en el `lifespan`.
+- **Contrato asincrono:** `POST /api/v1/files/{file_id}/analyze` ahora responde `202 Accepted` con la tarea en `pending`; `GET /api/v1/tasks/{task_id}` permite consultar el avance y el resultado final. Estados `pending`, `running`, `cancelling`, `cancelled`, `completed`, `completed_with_warnings` y `failed`.
+- **Progreso por etapas:** campo opcional `progress` en `TaskResponse` y `TaskListItem` (`queued`, `reading_dxf`, `analyzing_geometry`, `writing_reports`, `done`, `failed`, `cancelled`, `cancelling`), almacenado en `task.input_data` sin migracion.
+- **Cancelacion cooperativa:** `POST /api/v1/tasks/{task_id}/cancel` cancela tareas pendientes y solicita detener las que estan en ejecucion; el analisis comprueba la senal por etapa y por contorno/superposicion, elimina reportes parciales y audita `task.cancel_requested` y `task.cancelled`. Cancelar una tarea terminada devuelve `409 conflict`.
+- **Recuperacion:** `recover_interrupted_tasks` incluye tambien el estado `cancelling` al marcar tareas interrumpidas por un reinicio.
+- **Interfaz web:** polling cada 400 ms hasta estado terminal con proteccion contra carreras y cambio de proyecto, tarjeta de progreso con etapa y boton "Cancelar analisis", avisos diferenciados para completado/fallido/cancelado y refresco de la actividad. `AnalysisView` distingue tareas fallidas o canceladas.
+- **Scripts:** `scripts/demo_seed.py` espera la finalizacion de la tarea tras el `POST` antes de descargar el reporte.
+- **Pruebas:** 84 pruebas backend aprobadas (+1 opt-in de Ollama omitida) y 17 frontend aprobadas; nuevas pruebas de flujo pendiente->completado, fallo con limpieza de reportes, cancelacion en ejecucion y pendiente, conflicto al cancelar una tarea terminada, polling y cancelacion en la UI.
+- **Documentacion:** ADR-0007, actualizacion de `API.md`, `ARCHITECTURE.md`, `DATA_MODEL.md`, `FRONTEND.md`, `TEST_PLAN.md`, `ENVIRONMENT.md`, `README.md`, `AGENTS.md`, `INDEX.md`, `audit/2026-12-16-robustness-pass.md` y `.env.example`.
+
 ### Añadido y corregido (2026-12-16 - Robustez operativa, acceso local y experiencia)
 
 - **Acceso local seguro por defecto:** middleware que solo acepta clientes loopback (`127.0.0.1`/`::1`) salvo `ALLOW_REMOTE=true`; token opcional por `API_TOKEN` con cabeceras `X-API-Token` o `Authorization: Bearer` (comparacion en tiempo constante), exento en `/api/v1/health*`.

@@ -7,23 +7,25 @@ devolver evidencia y advertencias. Los originales nunca se modifican.
 
 import json
 import logging
+import threading
 import time
 import uuid
+from collections.abc import Callable
 from datetime import datetime
-from typing import Any
+from typing import Any, Protocol
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.core.errors import AppError, InvalidInputError, NotFoundError
+from app.core.errors import AppError, ConflictError, InvalidInputError, NotFoundError
 from app.models.entities import Project, Report, StoredFile, Task, TaskRun, utcnow
 from app.schemas.analysis import AnalyzeRequest, TaskResponse
 from app.services.audit import record_audit_event
 from app.services.files import get_file
 from app.services.projects import get_project
 from app.services.storage import ProjectStorage
-from app.services.tasks import empty_task_payload
+from app.services.tasks import empty_task_payload, get_task
 from packages.document_processing import DxfDocumentData, read_dxf_inventory
 from packages.geometry import (
     DEFAULT_MAX_SELF_INTERSECTION_EDGES,
@@ -44,6 +46,19 @@ AGENT_ID = "cad_agent"
 ACTION = "analyze_dxf"
 DEFAULT_MAX_OVERLAP_CONTOURS = 300
 DEFAULT_MAX_OVERLAP_EDGES = 20000
+TERMINAL_TASK_STATUSES = frozenset(
+    {"completed", "completed_with_warnings", "failed", "cancelled"}
+)
+
+
+class AnalysisCancelled(Exception):
+    """Senal interna para detener un analisis cancelado por el usuario."""
+
+
+class CancelHandle(Protocol):
+    """Contrato minimo del gestor de trabajos para solicitar cancelacion."""
+
+    def request_cancel(self, task_id: uuid.UUID) -> bool: ...
 
 
 def _warning(
@@ -77,6 +92,7 @@ def _build_analysis(
     max_self_intersection_edges: int = DEFAULT_MAX_SELF_INTERSECTION_EDGES,
     max_overlap_contours: int = DEFAULT_MAX_OVERLAP_CONTOURS,
     max_overlap_edges: int = DEFAULT_MAX_OVERLAP_EDGES,
+    should_cancel: Callable[[], bool] | None = None,
 ) -> dict[str, Any]:
     unit = unit_info(data.units_code)
     units_known = unit.to_meters is not None
@@ -85,6 +101,8 @@ def _build_analysis(
     valid_contours: list[tuple[str, tuple[Vertex, ...], str]] = []
 
     for polyline in data.polylines:
+        if should_cancel is not None and should_cancel():
+            raise AnalysisCancelled
         metrics = analyze_contour(
             polyline.vertices,
             polyline.closed,
@@ -242,6 +260,8 @@ def _build_analysis(
             )
         else:
             for first_index in range(len(valid_contours)):
+                if should_cancel is not None and should_cancel():
+                    raise AnalysisCancelled
                 handle_a, _vertices_a, layer_a = valid_contours[first_index]
                 polygon_a = linearized[first_index]
                 for second_index in range(first_index + 1, len(valid_contours)):
@@ -458,14 +478,26 @@ def _remove_report_files(
             logger.debug("No se pudo limpiar %s/%s.%s", kind, report_id, extension)
 
 
-def analyze_file(
+def _report_formats(options: AnalyzeRequest) -> list[str]:
+    formats = ["json"]
+    if options.export_csv:
+        formats.append("csv")
+    if options.export_xlsx:
+        formats.append("xlsx")
+    return formats
+
+
+def _set_stage(task: Task, stage: str) -> None:
+    task.input_data = {**(task.input_data or {}), "progress": stage}
+
+
+def create_analysis_task(
     db: Session,
     storage: ProjectStorage,
     file_id: uuid.UUID,
     options: AnalyzeRequest,
-    settings: Settings | None = None,
 ) -> Task:
-    """Ejecuta el analisis DXF y devuelve la tarea con resultados completos."""
+    """Valida el archivo y encola una tarea de analisis en estado ``pending``."""
     record = get_file(db, file_id)
     project = get_project(db, record.project_id)
     working_path = storage.project_path(
@@ -478,13 +510,6 @@ def analyze_file(
         )
 
     task_id = uuid.uuid4()
-    report_id = uuid.uuid4()
-    report_formats = ["json"]
-    if options.export_csv:
-        report_formats.append("csv")
-    if options.export_xlsx:
-        report_formats.append("xlsx")
-
     created_at = utcnow()
     task = Task(
         id=task_id,
@@ -492,29 +517,201 @@ def analyze_file(
         file_id=record.id,
         agent_id=AGENT_ID,
         action=ACTION,
-        status="running",
+        status="pending",
         execution_mode="read_only",
-        input_data={"file_id": str(record.id)},
+        input_data={
+            "file_id": str(record.id),
+            "report_formats": _report_formats(options),
+            "progress": "queued",
+        },
         options=options.model_dump(),
         summary={},
         warnings=[],
         created_at=created_at,
         updated_at=created_at,
     )
+    db.add(task)
+    record_audit_event(
+        db,
+        action="dxf.analysis_queued",
+        entity_type="task",
+        entity_id=str(task_id),
+        project_id=project.id,
+        details={"file_id": str(record.id), "options": options.model_dump()},
+    )
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+def _finalize_cancelled(
+    db: Session,
+    storage: ProjectStorage,
+    task_id: uuid.UUID,
+    project_id: uuid.UUID,
+    report_id: uuid.UUID | None,
+    started: float | None,
+) -> Task | None:
+    db.rollback()
+    if report_id is not None:
+        _remove_report_files(storage, project_id, report_id)
+    task = db.get(Task, task_id)
+    if task is None:
+        return None
+    if task.status == "cancelled" and task.completed_at is not None:
+        return task
+    now = utcnow()
+    task.status = "cancelled"
+    task.error = {"code": "cancelled", "message": "El analisis fue cancelado por el usuario."}
+    task.completed_at = now
+    task.summary = {}
+    task.warnings = []
+    _set_stage(task, "cancelled")
+    task.result = empty_task_payload(task)
+    task.updated_at = now
+    runs = list(
+        db.scalars(
+            select(TaskRun).where(
+                TaskRun.task_id == task_id, TaskRun.status.in_(("pending", "running"))
+            )
+        )
+    )
+    for run in runs:
+        run.status = "cancelled"
+        run.finished_at = now
+        if started is not None:
+            run.duration_ms = int((time.perf_counter() - started) * 1000)
+        run.details = {**(run.details or {}), "error": "cancelled"}
+    record_audit_event(
+        db,
+        action="task.cancelled",
+        entity_type="task",
+        entity_id=str(task_id),
+        project_id=task.project_id,
+        details={"action": task.action},
+    )
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+def _finalize_failed(
+    db: Session,
+    storage: ProjectStorage,
+    task_id: uuid.UUID,
+    project_id: uuid.UUID,
+    report_id: uuid.UUID | None,
+    message: str,
+    started: float | None,
+) -> Task | None:
+    db.rollback()
+    if report_id is not None:
+        _remove_report_files(storage, project_id, report_id)
+    now = utcnow()
+    failed_task = db.get(Task, task_id)
+    if failed_task is None:
+        return None
+    failed_task.status = "failed"
+    failed_task.error = {"code": "analysis_failed", "message": message}
+    failed_task.completed_at = now
+    failed_task.summary = {}
+    failed_task.warnings = []
+    _set_stage(failed_task, "failed")
+    failed_task.result = empty_task_payload(failed_task)
+    failed_task.updated_at = now
+    failed_run = db.scalar(
+        select(TaskRun)
+        .where(TaskRun.task_id == task_id)
+        .order_by(TaskRun.started_at.desc())
+        .limit(1)
+    )
+    if failed_run is not None:
+        failed_run.status = "failed"
+        failed_run.finished_at = now
+        if started is not None:
+            failed_run.duration_ms = int((time.perf_counter() - started) * 1000)
+        failed_run.details = {**(failed_run.details or {}), "error": message}
+    record_audit_event(
+        db,
+        action="dxf.analysis_failed",
+        entity_type="task",
+        entity_id=str(task_id),
+        project_id=failed_task.project_id,
+        details={"error": message},
+    )
+    db.commit()
+    db.refresh(failed_task)
+    return failed_task
+
+
+def run_analysis_task(
+    db: Session,
+    storage: ProjectStorage,
+    task_id: uuid.UUID,
+    settings: Settings | None = None,
+    cancel_event: threading.Event | None = None,
+) -> Task | None:
+    """Ejecuta en segundo plano una tarea ``pending`` y persiste su resultado."""
+    task = db.get(Task, task_id)
+    if task is None:
+        return None
+    if task.status != "pending":
+        return task
+    if cancel_event is not None and cancel_event.is_set():
+        return _finalize_cancelled(db, storage, task_id, task.project_id, None, None)
+
+    record = db.get(StoredFile, task.file_id) if task.file_id else None
+    project = get_project(db, task.project_id)
+    if record is None:
+        return _finalize_failed(
+            db, storage, task_id, project.id, None, "Archivo no encontrado", None
+        )
+    working_path = storage.project_path(
+        record.project_id, "working", f"{record.id}{record.extension}"
+    )
+    if not working_path.is_file():
+        return _finalize_failed(
+            db,
+            storage,
+            task_id,
+            project.id,
+            None,
+            "Copia de trabajo del archivo no encontrada",
+            None,
+        )
+
+    options = AnalyzeRequest.model_validate(task.options or {})
+    report_id = uuid.uuid4()
+    report_formats = list(
+        (task.input_data or {}).get("report_formats") or _report_formats(options)
+    )
+    created_at = task.created_at
+    started_at = utcnow()
+    task.status = "running"
+    task.completed_at = None
+    task.error = None
+    task.result = None
+    _set_stage(task, "reading_dxf")
+    task.updated_at = started_at
     run = TaskRun(
         task_id=task_id,
         status="running",
-        started_at=created_at,
+        started_at=started_at,
         details={"mode": "read_only", "parser": "ezdxf"},
     )
-    db.add(task)
-    db.flush()
     db.add(run)
     db.commit()
 
     started = time.perf_counter()
     try:
+        if cancel_event is not None and cancel_event.is_set():
+            raise AnalysisCancelled
         data = read_dxf_inventory(working_path)
+        if cancel_event is not None and cancel_event.is_set():
+            raise AnalysisCancelled
+        _set_stage(task, "analyzing_geometry")
+        task.updated_at = utcnow()
+        db.commit()
         analysis = _build_analysis(
             record=record,
             project=project,
@@ -539,13 +736,21 @@ def analyze_file(
                 if settings is not None
                 else DEFAULT_MAX_OVERLAP_EDGES
             ),
+            should_cancel=(cancel_event.is_set if cancel_event is not None else None),
         )
+        if cancel_event is not None and cancel_event.is_set():
+            raise AnalysisCancelled
+        _set_stage(task, "writing_reports")
+        task.updated_at = utcnow()
+        db.commit()
         completed_at = utcnow()
         analysis["completed_at"] = completed_at.isoformat()
 
         json_relative, csv_relative, xlsx_relative = _write_report_files(
             storage, project.id, report_id, analysis, options
         )
+        if cancel_event is not None and cancel_event.is_set():
+            raise AnalysisCancelled
         report = Report(
             id=report_id,
             project_id=project.id,
@@ -566,13 +771,20 @@ def analyze_file(
         db.add(report)
 
         task = db.get(Task, task_id) or task
+        db.refresh(task)
+        if (
+            (cancel_event is not None and cancel_event.is_set())
+            or task.status in {"cancelling", "cancelled"}
+        ):
+            raise AnalysisCancelled
         task.status = str(analysis["status"])
         task.summary = analysis["summary"]
         task.result = analysis
         task.warnings = analysis["warnings"]
         task.completed_at = completed_at
-        task.updated_at = completed_at
         task.error = None
+        _set_stage(task, "done")
+        task.updated_at = completed_at
 
         run = db.get(TaskRun, run.id) or run
         run.status = task.status
@@ -609,40 +821,19 @@ def analyze_file(
             task.status,
         )
         return task
+    except AnalysisCancelled:
+        logger.info("Analisis DXF cancelado tarea=%s", task_id)
+        return _finalize_cancelled(db, storage, task_id, project.id, report_id, started)
     except Exception as exc:  # noqa: BLE001  (se registra y se devuelve error controlado)
-        db.rollback()
-        _remove_report_files(storage, project.id, report_id)
+        if cancel_event is not None and cancel_event.is_set():
+            logger.info("Analisis DXF cancelado tras error tarea=%s", task_id)
+            return _finalize_cancelled(
+                db, storage, task_id, project.id, report_id, started
+            )
         logger.exception("Fallo el analisis DXF de la tarea %s", task_id)
-        completed_at = utcnow()
-        failed_task = db.get(Task, task_id)
-        if failed_task is not None:
-            failed_task.status = "failed"
-            failed_task.error = {"code": "analysis_failed", "message": str(exc)}
-            failed_task.completed_at = completed_at
-            failed_task.updated_at = completed_at
-            failed_task.summary = {}
-            failed_task.warnings = []
-            failed_task.result = empty_task_payload(failed_task)
-            failed_run = db.scalar(
-                select(TaskRun)
-                .where(TaskRun.task_id == task_id)
-                .order_by(TaskRun.started_at.desc())
-                .limit(1)
-            )
-            if failed_run is not None:
-                failed_run.status = "failed"
-                failed_run.finished_at = completed_at
-                failed_run.duration_ms = int((time.perf_counter() - started) * 1000)
-                failed_run.details = {"mode": "read_only", "error": str(exc)}
-            record_audit_event(
-                db,
-                action="dxf.analysis_failed",
-                entity_type="task",
-                entity_id=str(task_id),
-                project_id=project.id,
-                details={"file_id": str(record.id), "error": str(exc)},
-            )
-            db.commit()
+        _finalize_failed(
+            db, storage, task_id, project.id, report_id, str(exc), started
+        )
         if isinstance(exc, AppError):
             raise
         raise InvalidInputError(
@@ -651,9 +842,77 @@ def analyze_file(
         ) from exc
 
 
+def cancel_task(
+    db: Session, task_id: uuid.UUID, runner: CancelHandle | None = None
+) -> Task:
+    """Cancela una tarea pendiente o solicita detener una en ejecucion."""
+    task = get_task(db, task_id)
+    if task.status == "cancelling":
+        return task
+    if task.status in TERMINAL_TASK_STATUSES:
+        raise ConflictError(
+            "La tarea ya termino y no se puede cancelar",
+            details={"task_id": str(task.id), "status": task.status},
+        )
+    if task.status == "pending":
+        if runner is not None:
+            runner.request_cancel(task.id)
+        now = utcnow()
+        task.status = "cancelled"
+        task.error = {
+            "code": "cancelled",
+            "message": "El analisis fue cancelado por el usuario.",
+        }
+        task.completed_at = now
+        task.summary = {}
+        task.warnings = []
+        _set_stage(task, "cancelled")
+        task.result = empty_task_payload(task)
+        task.updated_at = now
+        record_audit_event(
+            db,
+            action="task.cancelled",
+            entity_type="task",
+            entity_id=str(task.id),
+            project_id=task.project_id,
+            details={"action": task.action, "previous_status": "pending"},
+        )
+        db.commit()
+        db.refresh(task)
+        return task
+    if task.status == "running":
+        if runner is None or not runner.request_cancel(task.id):
+            raise ConflictError(
+                "La tarea no esta en ejecucion en este proceso",
+                details={"task_id": str(task.id), "status": task.status},
+            )
+        db.refresh(task)
+        if task.status != "running":
+            return task
+        task.status = "cancelling"
+        _set_stage(task, "cancelling")
+        task.updated_at = utcnow()
+        record_audit_event(
+            db,
+            action="task.cancel_requested",
+            entity_type="task",
+            entity_id=str(task.id),
+            project_id=task.project_id,
+            details={"action": task.action},
+        )
+        db.commit()
+        db.refresh(task)
+        return task
+    raise ConflictError(
+        "La tarea no se puede cancelar en su estado actual",
+        details={"task_id": str(task.id), "status": task.status},
+    )
+
+
 def task_response(task: Task) -> TaskResponse:
-    payload = dict(task.result or empty_task_payload(task))
+    payload = {**empty_task_payload(task), **(task.result or {})}
     payload["status"] = task.status
     payload["error"] = task.error
+    payload["progress"] = (task.input_data or {}).get("progress")
     payload["completed_at"] = task.completed_at.isoformat() if task.completed_at else None
     return TaskResponse.model_validate(payload)

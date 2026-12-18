@@ -378,6 +378,150 @@ describe("App", () => {
     ).toBe(true);
   });
 
+  it("consulta el estado del analisis asincrono hasta completarlo", async () => {
+    const uploaded = makeFile();
+    const pending = makeAnalysis({
+      status: "pending",
+      progress: "queued",
+      summary: {
+        detected: 0,
+        valid: 0,
+        open: 0,
+        invalid: 0,
+        warnings: 0,
+        entities_total: 0,
+        layers: 0,
+        texts: 0,
+        blocks_definitions: 0,
+        block_inserts: 0,
+      },
+      results: [],
+      source: null,
+      report_id: null,
+      report_formats: [],
+      completed_at: null,
+    });
+    const files: unknown[] = [];
+    let polls = 0;
+    const { calls } = installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [makeProject()], total: 1, limit: 50, offset: 0 },
+      }),
+      ...projectHandlers("p1"),
+      "GET /projects/p1/files": () => ({
+        body: { items: files, total: files.length },
+      }),
+      "POST /projects/p1/files": () => {
+        files.push(uploaded);
+        return { status: 201, body: uploaded };
+      },
+      "POST /files/f1/analyze": () => ({ status: 202, body: pending }),
+      "GET /tasks/t1": () => {
+        polls += 1;
+        if (polls === 1) {
+          return {
+            body: { ...pending, status: "running", progress: "analyzing_geometry" },
+          };
+        }
+        return { body: makeAnalysis() };
+      },
+    });
+
+    render(<App />);
+    await screen.findAllByText("Vivienda unifamiliar");
+
+    const file = new File(["0\nSECTION\nEOF"], "fx01_rect_closed_m.dxf", {
+      type: "application/dxf",
+    });
+    fireEvent.change(screen.getByLabelText("Archivo DXF"), {
+      target: { files: [file] },
+    });
+
+    expect(
+      await screen.findByText(/El analisis se ejecuta en segundo plano/),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("Resultado del analisis", {}, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    expect(polls).toBeGreaterThanOrEqual(2);
+    expect(calls.some((call) => call.method === "GET" && call.path === "/tasks/t1")).toBe(
+      true,
+    );
+  });
+
+  it("permite cancelar un analisis en curso", async () => {
+    const user = userEvent.setup();
+    const uploaded = makeFile();
+    const pending = makeAnalysis({
+      status: "pending",
+      progress: "queued",
+      summary: {
+        detected: 0,
+        valid: 0,
+        open: 0,
+        invalid: 0,
+        warnings: 0,
+        entities_total: 0,
+        layers: 0,
+        texts: 0,
+        blocks_definitions: 0,
+        block_inserts: 0,
+      },
+      results: [],
+      source: null,
+      report_id: null,
+      report_formats: [],
+      completed_at: null,
+    });
+    const cancelled = makeAnalysis({
+      status: "cancelled",
+      progress: "cancelled",
+      results: [],
+      source: null,
+      report_id: null,
+      report_formats: [],
+      error: { code: "cancelled", message: "El analisis fue cancelado por el usuario." },
+      completed_at: "2026-12-15T10:02:01Z",
+    });
+    const files: unknown[] = [];
+    const { calls } = installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [makeProject()], total: 1, limit: 50, offset: 0 },
+      }),
+      ...projectHandlers("p1"),
+      "GET /projects/p1/files": () => ({
+        body: { items: files, total: files.length },
+      }),
+      "POST /projects/p1/files": () => {
+        files.push(uploaded);
+        return { status: 201, body: uploaded };
+      },
+      "POST /files/f1/analyze": () => ({ status: 202, body: pending }),
+      "POST /tasks/t1/cancel": () => ({ body: cancelled }),
+      "GET /tasks/t1": () => ({ body: cancelled }),
+    });
+
+    render(<App />);
+    await screen.findAllByText("Vivienda unifamiliar");
+
+    const file = new File(["0\nSECTION\nEOF"], "fx01_rect_closed_m.dxf", {
+      type: "application/dxf",
+    });
+    fireEvent.change(screen.getByLabelText("Archivo DXF"), {
+      target: { files: [file] },
+    });
+
+    const cancelButton = await screen.findByRole("button", { name: "Cancelar analisis" });
+    await user.click(cancelButton);
+
+    expect(await screen.findByText("Analisis cancelado")).toBeInTheDocument();
+    expect(
+      calls.some((call) => call.method === "POST" && call.path === "/tasks/t1/cancel"),
+    ).toBe(true);
+  });
+
   it("permite navegar entre pestanas con el teclado", async () => {
     installFetchMock({
       "GET /ai/status": () => ({ body: makeAIStatus() }),

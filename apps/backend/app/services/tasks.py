@@ -44,6 +44,7 @@ def list_project_tasks(
             status=task.status,
             summary=SummaryInfo.model_validate(task.summary or {}),
             report_id=_task_report_id(task),
+            progress=(task.input_data or {}).get("progress"),
             created_at=task.created_at,
             completed_at=task.completed_at,
         )
@@ -101,6 +102,7 @@ def empty_task_payload(task: Task) -> dict[str, object]:
         "source": None,
         "report_id": None,
         "report_formats": [],
+        "progress": (task.input_data or {}).get("progress"),
         "error": task.error,
         "created_at": task.created_at.isoformat(),
         "completed_at": task.completed_at.isoformat() if task.completed_at else None,
@@ -108,20 +110,24 @@ def empty_task_payload(task: Task) -> dict[str, object]:
 
 
 def task_to_response(task: Task) -> TaskResponse:
-    payload = task.result if task.result else empty_task_payload(task)
+    payload = {**empty_task_payload(task), **(task.result or {})}
+    payload["status"] = task.status
+    payload["progress"] = (task.input_data or {}).get("progress")
     return TaskResponse.model_validate(payload)
 
 
 def recover_interrupted_tasks(db: Session) -> int:
     """Marca como fallidas las tareas que quedaron en curso tras un reinicio.
 
-    El analisis es sincrono: si el proceso muere a mitad de una tarea, al
-    arrancar de nuevo no debe quedar ninguna tarea ``running``/``pending``
-    eternamente. Devuelve cuantas tareas se recuperaron.
+    Las tareas ``pending``/``running``/``cancelling`` viven en la cola en
+    proceso; si el proceso muere, al arrancar de nuevo no debe quedar ninguna
+    tarea activa eternamente. Devuelve cuantas tareas se recuperaron.
     """
     now = utcnow()
     interrupted = list(
-        db.scalars(select(Task).where(Task.status.in_(("pending", "running"))))
+        db.scalars(
+            select(Task).where(Task.status.in_(("pending", "running", "cancelling")))
+        )
     )
     for task in interrupted:
         task.status = "failed"

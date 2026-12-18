@@ -140,6 +140,7 @@ class TaskListItem(BaseModel):
     status: str
     summary: SummaryInfo = Field(default_factory=SummaryInfo)
     report_id: uuid.UUID | None = None
+    progress: str | None = None
     created_at: datetime
     completed_at: datetime | None = None
 
@@ -173,6 +174,7 @@ class TaskResponse(BaseModel):
     source: SourceInfo | None = None
     report_id: uuid.UUID | None = None
     report_formats: list[str] = Field(default_factory=list)
+    progress: str | None = None
     error: dict[str, Any] | None = None
     created_at: datetime
     completed_at: datetime | None = None

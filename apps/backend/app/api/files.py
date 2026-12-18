@@ -4,10 +4,10 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from app.api.deps import AppSettings, DbSession, Storage
+from app.api.deps import AnalysisRunnerDep, DbSession, Storage
 from app.schemas.analysis import AnalyzeRequest, TaskResponse
 from app.schemas.file import FileRead
-from app.services.analysis import analyze_file, task_response
+from app.services.analysis import create_analysis_task, task_response
 from app.services.files import get_file, to_file_read
 
 router = APIRouter(prefix="/files", tags=["files"])
@@ -21,15 +21,16 @@ def get_file_endpoint(file_id: uuid.UUID, db: DbSession) -> FileRead:
 @router.post(
     "/{file_id}/analyze",
     response_model=TaskResponse,
-    status_code=status.HTTP_201_CREATED,
+    status_code=status.HTTP_202_ACCEPTED,
 )
 def analyze_file_endpoint(
     file_id: uuid.UUID,
     db: DbSession,
     storage: Storage,
-    settings: AppSettings,
+    runner: AnalysisRunnerDep,
     payload: AnalyzeRequest | None = None,
 ) -> TaskResponse:
     options = payload or AnalyzeRequest()
-    task = analyze_file(db, storage, file_id, options, settings)
+    task = create_analysis_task(db, storage, file_id, options)
+    runner.submit(task.id)
     return task_response(task)

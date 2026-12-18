@@ -154,6 +154,7 @@ export interface Analysis {
   source: SourceInfo | null;
   report_id: string | null;
   report_formats: string[];
+  progress?: string | null;
   error: Record<string, unknown> | null;
   created_at: string;
   completed_at: string | null;
@@ -167,6 +168,7 @@ export interface TaskListItem {
   status: string;
   summary: SummaryInfo;
   report_id: string | null;
+  progress?: string | null;
   created_at: string;
   completed_at: string | null;
 }

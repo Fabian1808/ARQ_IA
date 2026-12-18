@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from app.models import AuditEvent
 from app.models.entities import ChatMessage as ChatMessageRecord
-from conftest import get_state
+from conftest import get_state, wait_for_task
 from fastapi.testclient import TestClient
 
 from packages.ai import AIProviderError, ChatMessage, ChatResult
@@ -66,8 +66,8 @@ def _upload_fixture(client: TestClient, project_id: str, name: str) -> dict[str,
 
 def _analyze(client: TestClient, file_id: str) -> dict[str, Any]:
     response = client.post(f"/api/v1/files/{file_id}/analyze", json={})
-    assert response.status_code == 201, response.text
-    return response.json()
+    assert response.status_code == 202, response.text
+    return wait_for_task(client, response.json()["task_id"])
 
 
 def _analyze_fixture(client: TestClient, project_id: str, name: str) -> dict[str, Any]:

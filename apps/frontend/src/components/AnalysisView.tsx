@@ -21,6 +21,15 @@ export function AnalysisView({ analysis, onOpenReports }: AnalysisViewProps) {
   const source = analysis.source;
   const units = unitSymbol(source?.units);
   const summary = analysis.summary;
+  const isFailed = analysis.status === "failed" || analysis.status === "cancelled";
+  const failureMessage =
+    typeof analysis.error?.message === "string" ? analysis.error.message : null;
+  const statusTone =
+    isFailed
+      ? "danger"
+      : analysis.status === "completed_with_warnings"
+        ? "warning"
+        : "ok";
 
   const cards = [
     { label: "Polilineas", value: summary.detected },
@@ -47,10 +56,17 @@ export function AnalysisView({ analysis, onOpenReports }: AnalysisViewProps) {
             {formatDate(analysis.completed_at ?? analysis.created_at)}
           </p>
         </div>
-        <span className={`pill pill--${analysis.status === "failed" ? "danger" : "ok"}`}>
+        <span className={`pill pill--${statusTone}`}>
           {analysis.execution_mode === "read_only" ? "Solo lectura" : analysis.execution_mode}
         </span>
       </div>
+
+      {isFailed ? (
+        <p className="inline-warning">
+          {failureMessage ??
+            "El analisis no genero resultados. Revise el historial o vuelva a intentarlo."}
+        </p>
+      ) : null}
 
       <div className="source-strip">
         <div>
@@ -113,7 +129,9 @@ export function AnalysisView({ analysis, onOpenReports }: AnalysisViewProps) {
             {analysis.results.length === 0 ? (
               <tr>
                 <td colSpan={9} className="muted">
-                  No se detectaron polilineas.
+                  {isFailed
+                    ? "El analisis no genero resultados."
+                    : "No se detectaron polilineas."}
                 </td>
               </tr>
             ) : (

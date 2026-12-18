@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 import uuid
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -42,6 +43,16 @@ def _request_json(
     with urlopen(request, timeout=timeout) as response:
         raw = response.read()
     return json.loads(raw.decode("utf-8")) if raw else {}
+
+
+def _wait_for_task(api: str, task_id: str, timeout: float = 300.0) -> dict:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        task = _request_json("GET", f"{api}/tasks/{task_id}", timeout=30.0)
+        if task.get("status") not in {"pending", "running", "cancelling"}:
+            return task
+        time.sleep(0.2)
+    raise TimeoutError(f"La tarea {task_id} no termino en {timeout:.0f} s")
 
 
 def _upload_dxf(api: str, project_id: str, path: Path) -> dict:
@@ -163,7 +174,8 @@ def main() -> int:
         f"(SHA-256 {uploaded['sha256'][:12]}…)"
     )
 
-    analysis = _request_json("POST", f"{api}/files/{uploaded['id']}/analyze", {}, timeout=300.0)
+    queued = _request_json("POST", f"{api}/files/{uploaded['id']}/analyze", {}, timeout=30.0)
+    analysis = _wait_for_task(api, queued["task_id"])
     summary = analysis.get("summary", {})
     source = analysis.get("source", {}) or {}
     valid = int(summary.get("valid", 0) or 0)

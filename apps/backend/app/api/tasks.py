@@ -5,9 +5,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.api.deps import DbSession
+from app.api.deps import AnalysisRunnerDep, DbSession
 from app.schemas.analysis import TaskListResponse, TaskResponse
-from app.services.analysis import task_response
+from app.services.analysis import cancel_task, task_response
 from app.services.tasks import approve_task, get_task, list_project_tasks
 
 router = APIRouter(tags=["tasks"])
@@ -21,6 +21,14 @@ def get_task_endpoint(task_id: uuid.UUID, db: DbSession) -> TaskResponse:
 @router.post("/tasks/{task_id}/approve", response_model=TaskResponse)
 def approve_task_endpoint(task_id: uuid.UUID, db: DbSession) -> TaskResponse:
     task = approve_task(db, task_id)
+    return task_response(task)
+
+
+@router.post("/tasks/{task_id}/cancel", response_model=TaskResponse)
+def cancel_task_endpoint(
+    task_id: uuid.UUID, db: DbSession, runner: AnalysisRunnerDep
+) -> TaskResponse:
+    task = cancel_task(db, task_id, runner)
     return task_response(task)
 
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import openpyxl
 import pytest
-from conftest import sha256_of
+from conftest import sha256_of, wait_for_task
 from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -26,8 +26,10 @@ def _upload_fixture(client: TestClient, project_id: str, name: str) -> dict:
 
 def _analyze(client: TestClient, file_id: str, payload: dict | None = None) -> dict:
     response = client.post(f"/api/v1/files/{file_id}/analyze", json=payload)
-    assert response.status_code == 201, response.text
-    return response.json()
+    assert response.status_code == 202, response.text
+    body = response.json()
+    assert body["status"] == "pending"
+    return wait_for_task(client, body["task_id"])
 
 
 def test_analyze_rectangle_generates_reports_and_downloads(

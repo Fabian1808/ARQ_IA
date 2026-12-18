@@ -59,6 +59,7 @@ class Settings(BaseSettings):
     analysis_max_self_intersection_edges: int = 2000
     analysis_max_overlap_contours: int = 300
     analysis_max_overlap_edges: int = 20000
+    analysis_max_workers: int = 2
 
     @property
     def max_upload_bytes(self) -> int:

@@ -1,6 +1,6 @@
 # ARQ-AI - Arquitectura tecnica (borrador inicial)
 
-**Version:** 0.4 (Fase 1, Dia 10 + refuerzo de robustez 2026-12-16)\
+**Version:** 0.5 (Fase 1, Dia 10 + robustez 2026-12-16 + analisis asincrono 2026-12-17)\
 **Referencia:** `ARQ-AI_MASTER_PLAN.md` Parte II, Parte III, Parte VII y Parte VIII.
 
 ## 1. Vision general
@@ -24,7 +24,7 @@ DATA LAYER (PostgreSQL + pgvector, almacenamiento de archivos, audit logs)
 ## 2. Decisiones vigentes
 
 - Monolito modular local-first (ADR-0001).
-- Procesamiento pesado fuera del ciclo HTTP; cola de trabajos cuando sea necesario.
+- Procesamiento pesado fuera del ciclo HTTP: el analisis DXF se encola en un `ThreadPoolExecutor` en proceso y el cliente consulta su estado por polling (ADR-0007).
 - Archivos binarios fuera de la base de datos; la base guarda metadatos, hashes y rutas relativas confinadas al directorio del proyecto.
 - Modelos de IA intercambiables mediante interfaz comun; Ollama local por defecto.
 - Escrituras siempre sobre copia de trabajo con previsualizacion y aprobacion (modos read-only, propuesta y ejecucion autorizada).
@@ -95,13 +95,22 @@ Los contratos definitivos se implementaran con Pydantic y JSON Schema en la Fase
 - **Salud:** `/api/v1/health/live` responde sin dependencias y `/api/v1/health/ready` comprueba base de datos y escritura en almacenamiento (503 si falla).
 - **Limites de geometria:** `packages/geometry` acepta `max_self_intersection_edges`; el servicio de analisis aplica `ANALYSIS_MAX_SELF_INTERSECTION_EDGES`, `ANALYSIS_MAX_OVERLAP_CONTOURS` y `ANALYSIS_MAX_OVERLAP_EDGES`. Al superar un limite no se bloquea el analisis: se conserva el resultado parcial y se emite una advertencia con el detalle.
 - **Asistente:** semaforo en `app.state.chat_semaphore` para limitar llamadas concurrentes al modelo (`AI_MAX_CONCURRENT_REQUESTS`, `AI_QUEUE_TIMEOUT_SECONDS`).
-- **Tareas:** `recover_interrupted_tasks` se ejecuta en el arranque y marca como fallidas las tareas que quedaron `pending`/`running` tras un reinicio, con auditoria `task.interrupted`.
+- **Tareas:** `recover_interrupted_tasks` se ejecuta en el arranque y marca como fallidas las tareas que quedaron `pending`/`running`/`cancelling` tras un reinicio, con auditoria `task.interrupted`.
 - **Frontend:** `ErrorBoundary` evita pantallas en blanco; el chat restaura historial por proyecto; las pestanas cumplen el patron ARIA con navegacion por flechas/Home/End; historial y reportes cargan paginas de 20 con "Cargar mas".
 - **Operacion:** `scripts/backup.ps1` y `scripts/restore.ps1` (sobre `scripts/backup_restore.py`) crean/restauran ZIP verificables con `manifest.json`, SHA-256 por archivo y comprobacion SQLite; detalles en `docs/development/BACKUP.md`.
 
-## 9. Pendientes de definicion (fases siguientes)
+## 9. Analisis DXF asincrono (2026-12-17, ADR-0007)
 
-- Cola de trabajos en proceso frente a dependencia externa (el analisis DXF actual es sincrono; el frontend espera la respuesta con timeout de 180 s).
+- **Cola:** `app/services/analysis_jobs.py` (`AnalysisJobRunner`) usa `ThreadPoolExecutor` acotado por `ANALYSIS_MAX_WORKERS` (2 por defecto), se crea en `app/main.py`, se guarda en `app.state.analysis_runner` y se apaga en el `lifespan`.
+- **Separacion de responsabilidades:** `create_analysis_task` valida el archivo y persiste la tarea `pending`; `run_analysis_task` la ejecuta en un hilo con su propia sesion SQLAlchemy, `Settings` y almacenamiento.
+- **Contrato:** `POST /api/v1/files/{file_id}/analyze` devuelve `202 Accepted`; `GET /api/v1/tasks/{task_id}` es el endpoint de polling; `progress` en `task.input_data` expone la etapa (`queued`, `reading_dxf`, `analyzing_geometry`, `writing_reports`, `done`/`failed`/`cancelled`).
+- **Cancelacion:** `POST /api/v1/tasks/{task_id}/cancel` marca tareas pendientes como `cancelled` y solicita cancelacion cooperativa (`threading.Event`) en tareas en ejecucion (`cancelling` -> `cancelled`). El analisis comprueba el evento por etapa y por contorno, elimina reportes parciales y audita `task.cancel_requested` / `task.cancelled`.
+- **Reinicio:** `recover_interrupted_tasks` marca `pending`/`running`/`cancelling` como `failed` (`interrupted`); no hay reanudacion automatica.
+- **Frontend:** `App.tsx` hace polling cada 400 ms con proteccion contra carreras y cambio de proyecto, muestra etapa/progreso y permite cancelar; `scripts/demo_seed.py` espera la tarea antes de descargar el reporte.
+
+## 10. Pendientes de definicion (fases siguientes)
+
+- Cola de trabajos persistente o con multiples procesos si se requiere ejecucion distribuida; hoy la cola es en memoria del proceso y las tareas interrumpidas no se reanudan.
 - Contratos definitivos de cada agente y herramienta para Revit/SketchUp/MEP y RAG.
 - Autenticacion multiusuario, visor grafico de DXF y edicion controlada con aprobacion.
-- Analisis DXF asincrono con polling, respaldos automaticos programados, E2E automatizado, validacion en CI con PostgreSQL y retencion de datos.
+- Respaldos automaticos programados, E2E automatizado, validacion en CI con PostgreSQL y retencion de datos.

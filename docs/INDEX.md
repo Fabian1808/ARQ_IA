@@ -35,6 +35,7 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | [`docs/decisions/0004-asistente-ia-local-resumenes.md`](decisions/0004-asistente-ia-local-resumenes.md) | Chat con Ollama y contexto verificado |
 | [`docs/decisions/0005-interfaz-web-react-vite.md`](decisions/0005-interfaz-web-react-vite.md) | Stack, despliegue y pruebas de la UI |
 | [`docs/decisions/0006-acceso-local-seguro-y-robustez.md`](decisions/0006-acceso-local-seguro-y-robustez.md) | Acceso local, token opcional, observabilidad y limites |
+| [`docs/decisions/0007-analisis-dxf-asincrono.md`](decisions/0007-analisis-dxf-asincrono.md) | Analisis DXF asincrono en proceso, progreso y cancelacion |
 
 ### API y datos
 

@@ -1088,6 +1088,30 @@ a {
   color: var(--ink-soft);
 }
 
+/* Async analysis progress ------------------------------------------------ */
+
+.analysis-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.progress-bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: #e3ebf0;
+  overflow: hidden;
+}
+
+.progress-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--teal), var(--navy));
+  transition: width 0.3s ease;
+}
+
 .badge {
   display: inline-flex;
   align-items: center;

@@ -40,7 +40,7 @@ Notas sobre fixtures:
 
 ## 3. Pruebas unitarias y de integracion implementadas (Fase 1, Dias 6-10 + refuerzo 2026-12-16)
 
-Estado actual: **79 pruebas backend aprobadas** (`pytest`, mas 1 de integracion real con Ollama omitida por defecto) y **15 pruebas frontend** (`Vitest`). El backend incluye pruebas de geometria, integracion de analisis/reportes, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor y respaldo/restauracion. El frontend suma pruebas de historial de chat, navegacion de pestanas, paginacion incremental y `ErrorBoundary`.
+Estado actual: **84 pruebas backend aprobadas** (`pytest`, mas 1 de integracion real con Ollama omitida por defecto) y **17 pruebas frontend** (`Vitest`). El backend incluye pruebas de geometria, integracion de analisis/reportes, analisis asincrono con progreso y cancelacion, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor y respaldo/restauracion. El frontend suma pruebas de historial de chat, navegacion de pestanas, paginacion incremental, `ErrorBoundary`, polling de tareas y cancelacion.
 
 Cobertura funcional:
 
@@ -63,7 +63,8 @@ Cobertura funcional:
 - Limites de geometria: el chequeo de autointerseccion y el de superposiciones se omiten por encima de los umbrales configurados y emiten `self_intersection_check_skipped` / `overlap_check_skipped` conservando las areas individuales.
 - Acceso local: clientes remotos bloqueados con 403 `remote_not_allowed` por defecto; `ALLOW_REMOTE=true` los permite; `API_TOKEN` exige `X-API-Token` o `Authorization: Bearer` en `/api/v1` (salvo salud) y compara en tiempo constante.
 - Observabilidad: `X-Request-ID` propagado/eco en cabecera y en el sobre de error; `GET /health/ready` devuelve 200 con DB y storage operativos y 503 cuando la base de datos no se puede abrir; `/health/live` responde siempre.
-- Recuperacion: `recover_interrupted_tasks` marca tareas `pending`/`running` como `failed` con error `interrupted`, cierra `task_runs` y audita `task.interrupted`.
+- Recuperacion: `recover_interrupted_tasks` marca tareas `pending`/`running`/`cancelling` como `failed` con error `interrupted`, cierra `task_runs` y audita `task.interrupted`.
+- Analisis asincrono (`apps/backend/tests/test_async_analysis.py`): `POST /files/{id}/analyze` responde `202` con `pending`/`queued` y la tarea termina en segundo plano con `progress = "done"`, `report_id` y auditoria `dxf.analysis_queued`/`dxf.analyzed`/`report.generated`; un fallo en segundo plano deja `failed` sin reportes ni archivos parciales; la cancelacion de una tarea en ejecucion pasa por `cancelling` y termina en `cancelled` sin reportes, con `task_runs` cerrado y auditoria `task.cancel_requested`/`task.cancelled`; la cancelacion de una tarea `pending` es inmediata; cancelar una tarea terminada devuelve `409 conflict`.
 - Asistente: el alias `AI_PROVIDER=ollama` es aceptado y el semaforo devuelve 503 `ai_busy` (con auditoria `assistant.chat_busy`) cuando todas las ranuras estan ocupadas.
 - Respaldo y restauracion (`apps/backend/tests/test_backup_restore.py`): ida y vuelta con SQLite en WAL y archivos de proyecto, manifiesto con SHA-256, omision de sidecars, negativa sin `--force`, respaldo previo en `pre-restore/`, deteccion de checksum manipulado, rutas con `..` y archivos no declarados, advertencia para PostgreSQL, rechazo de salida dentro de `data/` y flujo CLI.
 
@@ -99,6 +100,7 @@ Las pruebas usan `fetch` falso, por lo que son deterministas y no requieren back
 - Carga inicial de proyectos, actividad y estado de IA; proyecto seleccionado y pestana activa.
 - Creacion de proyecto con disciplinas y seleccion automatica.
 - Carga simulada de DXF, analisis automatico, visualizacion de 20 m²/18 m, advertencia, inventario y enlaces de descarga JSON/CSV/XLSX.
+- Analisis asincrono: `202` `pending`, polling de `GET /tasks/{id}` hasta `completed` y cancelacion con aviso "Analisis cancelado".
 - Chat con contexto de tarea (`task_id`), respuesta, metadatos del contexto enviado y ausencia de `report_id`.
 - Error 503 del asistente con aviso accionable sobre `ollama serve`.
 - Restauracion del historial del asistente desde el backend, boton "Nueva conversacion" y navegacion de pestanas con flechas/Home/End.
