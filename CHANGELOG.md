@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y corregido (2026-12-17 - Consulta de auditoria por proyecto)
+
+- **Endpoint (P2-12):** `GET /api/v1/projects/{project_id}/audit` devuelve eventos paginados del proyecto (mas reciente primero) con filtros opcionales `action` y `entity_type`, `limit` 1-100 y `offset`; `404` si el proyecto no existe y `422` con paginacion invalida.
+- **Contrato:** `app/schemas/audit.py` define `AuditEventRead` y `AuditListResponse`; la prueba de contrato los cubre contra `AuditEvent` en `types.ts`.
+- **Interfaz:** nueva pestana `Auditoria` (`AuditView.tsx`) con accion, fecha, entidad, actor, resumen de detalles, actualizacion y "Cargar mas eventos"; integrada en el `tablist` accesible y escaneada por axe en el E2E.
+- **Pruebas:** 2 pruebas backend en `test_audit.py`, contrato de tipos ampliado (131 pruebas backend aprobadas y 2 opt-in omitidas en total), 1 prueba Vitest nueva (24 en total) y E2E en verde.
+- **Documentacion:** ADR-0015 y actualizacion de `API.md`, `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md`, `AGENTS.md`, `README.md` y `audit/2026-12-16-robustness-pass.md`.
+
 ### Añadido y corregido (2026-12-17 - CRUD de proyectos, archivos y reportes)
 
 - **Proyectos (P2-4):** `PATCH /api/v1/projects/{project_id}` edita `name`, `description`, `disciplines` y `status` (`active`/`archived`), reescribe el manifiesto y audita `project.updated`; `DELETE /api/v1/projects/{project_id}` elimina el proyecto y su directorio local, audita `project.deleted` y responde `409` si hay tareas activas.

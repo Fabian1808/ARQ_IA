@@ -43,6 +43,7 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | [`docs/decisions/0012-postgresql-en-ci.md`](decisions/0012-postgresql-en-ci.md) | Migraciones y flujo base en PostgreSQL dentro de CI |
 | [`docs/decisions/0013-visor-geometrico-2d.md`](decisions/0013-visor-geometrico-2d.md) | Visor geometrico 2D de solo lectura |
 | [`docs/decisions/0014-crud-proyectos-archivos-reportes.md`](decisions/0014-crud-proyectos-archivos-reportes.md) | CRUD de proyectos, archivos y reportes |
+| [`docs/decisions/0015-consulta-auditoria-proyecto.md`](decisions/0015-consulta-auditoria-proyecto.md) | Consulta de auditoria por proyecto |
 
 ### API y datos
 

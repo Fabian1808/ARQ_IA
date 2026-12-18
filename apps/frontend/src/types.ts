@@ -304,6 +304,17 @@ export interface UpdateProjectPayload {
   status?: "active" | "archived";
 }
 
+export interface AuditEvent {
+  id: string;
+  project_id: string | null;
+  actor: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
 export interface ChatPayload {
   message: string;
   conversation_id?: string;

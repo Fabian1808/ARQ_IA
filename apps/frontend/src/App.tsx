@@ -2,6 +2,7 @@ import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState }
 
 import { api, describeApiError, DOCS_URL } from "./api";
 import { AiStatusBadge } from "./components/AiStatusBadge";
+import { AuditView } from "./components/AuditView";
 import { ChatPanel } from "./components/ChatPanel";
 import { FileWorkspace } from "./components/FileWorkspace";
 import { Notice, type NoticeKind } from "./components/Notice";
@@ -12,6 +13,7 @@ import { plural } from "./format";
 import type {
   AIStatus,
   Analysis,
+  AuditEvent,
   CreateProjectPayload,
   Project,
   Report,
@@ -20,8 +22,8 @@ import type {
   UpdateProjectPayload,
 } from "./types";
 
-type TabId = "workspace" | "reports" | "assistant";
-const TAB_IDS: TabId[] = ["workspace", "reports", "assistant"];
+type TabId = "workspace" | "reports" | "audit" | "assistant";
+const TAB_IDS: TabId[] = ["workspace", "reports", "audit", "assistant"];
 const ACTIVE_ANALYSIS_STATUSES = new Set(["pending", "running", "cancelling"]);
 const ANALYSIS_POLL_MS = 400;
 const ANALYSIS_POLL_TIMEOUT_MS = 180_000;
@@ -50,8 +52,11 @@ export function App() {
   const [tasksTotal, setTasksTotal] = useState(0);
   const [reports, setReports] = useState<Report[]>([]);
   const [reportsTotal, setReportsTotal] = useState(0);
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditLoading, setAuditLoading] = useState(false);
   const [activityLoading, setActivityLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState<"tasks" | "reports" | null>(null);
+  const [loadingMore, setLoadingMore] = useState<"tasks" | "reports" | "audit" | null>(null);
 
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
@@ -181,6 +186,41 @@ export function App() {
     }
   }, [selectedProjectId, loadingMore, reports.length, showError]);
 
+  const refreshAudit = useCallback(
+    async (projectId: string) => {
+      setAuditLoading(true);
+      try {
+        const page = await api.listAudit(projectId, 20, 0);
+        setAuditEvents(page.items);
+        setAuditTotal(page.total);
+      } catch (error) {
+        showError(error, "No se pudo cargar la auditoria del proyecto");
+      } finally {
+        setAuditLoading(false);
+      }
+    },
+    [showError],
+  );
+
+  const loadMoreAudit = useCallback(async () => {
+    if (!selectedProjectId || loadingMore) {
+      return;
+    }
+    setLoadingMore("audit");
+    try {
+      const page = await api.listAudit(selectedProjectId, 20, auditEvents.length);
+      setAuditEvents((current) => {
+        const known = new Set(current.map((event) => event.id));
+        return [...current, ...page.items.filter((event) => !known.has(event.id))];
+      });
+      setAuditTotal(page.total);
+    } catch (error) {
+      showError(error, "No se pudieron cargar mas eventos de auditoria");
+    } finally {
+      setLoadingMore(null);
+    }
+  }, [selectedProjectId, loadingMore, auditEvents.length, showError]);
+
   // Al cambiar de proyecto se reinicia deliberadamente el estado de la vista
   // y se recarga la actividad desde la API.
   /* eslint-disable react-hooks/set-state-in-effect -- reinicio de estado al cambiar de proyecto */
@@ -194,6 +234,8 @@ export function App() {
       setTasksTotal(0);
       setReports([]);
       setReportsTotal(0);
+      setAuditEvents([]);
+      setAuditTotal(0);
       setLoadingMore(null);
       setAnalysis(null);
       setActiveTaskId(null);
@@ -201,12 +243,22 @@ export function App() {
       return;
     }
     setLoadingMore(null);
+    setAuditEvents([]);
+    setAuditTotal(0);
     setAnalysis(null);
     setActiveTaskId(null);
     setSelectedFileId(null);
     setTab("workspace");
     void refreshActivity(selectedProjectId);
   }, [selectedProjectId, refreshActivity]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  /* eslint-disable react-hooks/set-state-in-effect -- carga de auditoria al abrir la pestana */
+  useEffect(() => {
+    if (tab === "audit" && selectedProjectId) {
+      void refreshAudit(selectedProjectId);
+    }
+  }, [tab, selectedProjectId, refreshAudit]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const selectProject = (projectId: string) => {
@@ -606,6 +658,19 @@ export function App() {
                 <button
                   type="button"
                   role="tab"
+                  id="tab-audit"
+                  aria-controls="panel-audit"
+                  aria-selected={tab === "audit"}
+                  tabIndex={tab === "audit" ? 0 : -1}
+                  className={`tab${tab === "audit" ? " tab--active" : ""}`}
+                  onClick={() => setTab("audit")}
+                  onKeyDown={handleTabKeyDown}
+                >
+                  Auditoria
+                </button>
+                <button
+                  type="button"
+                  role="tab"
                   id="tab-assistant"
                   aria-controls="panel-assistant"
                   aria-selected={tab === "assistant"}
@@ -650,6 +715,19 @@ export function App() {
                     onLoadMore={loadMoreReports}
                     onRefresh={() => void refreshReports()}
                     onDeleteReport={deleteReport}
+                  />
+                ) : null}
+
+                {tab === "audit" ? (
+                  <AuditView
+                    events={auditEvents}
+                    total={auditTotal}
+                    loading={auditLoading}
+                    loadingMore={loadingMore === "audit"}
+                    onLoadMore={loadMoreAudit}
+                    onRefresh={() =>
+                      selectedProjectId ? void refreshAudit(selectedProjectId) : undefined
+                    }
                   />
                 ) : null}
 

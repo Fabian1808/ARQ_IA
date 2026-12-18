@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, Query, Response, UploadFile, status
 
 from app.api.deps import AppSettings, DbSession, Storage
+from app.schemas.audit import AuditEventRead, AuditListResponse
 from app.schemas.file import FileListResponse, FileRead
 from app.schemas.project import (
     ProjectCreate,
@@ -13,6 +14,7 @@ from app.schemas.project import (
     ProjectRead,
     ProjectUpdate,
 )
+from app.services.audit import list_project_audit
 from app.services.files import list_project_files, to_file_read, upload_file
 from app.services.projects import (
     create_project,
@@ -66,6 +68,31 @@ def delete_project_endpoint(
 ) -> Response:
     delete_project(db, storage, project_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{project_id}/audit", response_model=AuditListResponse)
+def list_project_audit_endpoint(
+    project_id: uuid.UUID,
+    db: DbSession,
+    action: Annotated[str | None, Query(max_length=100)] = None,
+    entity_type: Annotated[str | None, Query(max_length=50)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> AuditListResponse:
+    events, total = list_project_audit(
+        db,
+        project_id,
+        action=action,
+        entity_type=entity_type,
+        limit=limit,
+        offset=offset,
+    )
+    return AuditListResponse(
+        items=[AuditEventRead.model_validate(event) for event in events],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.post(

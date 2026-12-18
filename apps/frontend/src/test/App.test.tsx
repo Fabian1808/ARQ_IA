@@ -523,8 +523,78 @@ describe("App", () => {
     expect(reportsTab).toHaveFocus();
     expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "tab-reports");
 
-    fireEvent.keyDown(reportsTab, { key: "End" });
+    fireEvent.keyDown(reportsTab, { key: "ArrowRight" });
+    const auditTab = screen.getByRole("tab", { name: "Auditoria" });
+    expect(auditTab).toHaveAttribute("aria-selected", "true");
+    expect(auditTab).toHaveFocus();
+
+    fireEvent.keyDown(auditTab, { key: "End" });
     expect(screen.getByRole("tab", { name: /Asistente/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("muestra la auditoria del proyecto y permite cargar mas eventos", async () => {
+    const user = userEvent.setup();
+    const events = [
+      {
+        id: "e1",
+        project_id: "p1",
+        actor: "local_user",
+        action: "project.created",
+        entity_type: "project",
+        entity_id: "p1",
+        details: { name: "Vivienda unifamiliar" },
+        created_at: "2026-12-15T10:00:00Z",
+      },
+      {
+        id: "e2",
+        project_id: "p1",
+        actor: "local_user",
+        action: "file.uploaded",
+        entity_type: "file",
+        entity_id: "f1",
+        details: { filename: "fx01_rect_closed_m.dxf" },
+        created_at: "2026-12-15T10:01:00Z",
+      },
+    ];
+    const { calls } = installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [makeProject()], total: 1, limit: 50, offset: 0 },
+      }),
+      ...projectHandlers("p1"),
+      "GET /projects/p1/audit?limit=20&offset=0": () => ({
+        body: { items: events, total: 3, limit: 20, offset: 0 },
+      }),
+      "GET /projects/p1/audit?limit=20&offset=2": () => ({
+        body: {
+          items: [
+            {
+              ...events[1],
+              id: "e3",
+              action: "dxf.analyzed",
+              entity_type: "task",
+              entity_id: "t1",
+              details: { valid: 1, warnings: 0 },
+            },
+          ],
+          total: 3,
+          limit: 20,
+          offset: 2,
+        },
+      }),
+    });
+
+    render(<App />);
+    await screen.findAllByText("Vivienda unifamiliar");
+    await user.click(screen.getByRole("tab", { name: "Auditoria" }));
+
+    expect(await screen.findByText("project.created")).toBeInTheDocument();
+    expect(screen.getByText("file.uploaded")).toBeInTheDocument();
+    expect(screen.getByText(/name: Vivienda unifamiliar/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Cargar mas eventos (2 de 3 eventos)" }));
+    expect(await screen.findByText("dxf.analyzed")).toBeInTheDocument();
+    expect(calls.some((call) => call.path === "/projects/p1/audit?limit=20&offset=2")).toBe(true);
   });
 
   it("edita y archiva el proyecto seleccionado", async () => {

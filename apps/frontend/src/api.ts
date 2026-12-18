@@ -1,6 +1,7 @@
 import type {
   AIStatus,
   Analysis,
+  AuditEvent,
   ChatHistory,
   ChatPayload,
   ChatReply,
@@ -189,6 +190,12 @@ export const api = {
   listReports(projectId: string, limit = 20, offset = 0): Promise<Paginated<Report>> {
     return request(
       `/projects/${encodeURIComponent(projectId)}/reports?limit=${limit}&offset=${offset}`,
+    );
+  },
+
+  listAudit(projectId: string, limit = 20, offset = 0): Promise<Paginated<AuditEvent>> {
+    return request(
+      `/projects/${encodeURIComponent(projectId)}/audit?limit=${limit}&offset=${offset}`,
     );
   },
 

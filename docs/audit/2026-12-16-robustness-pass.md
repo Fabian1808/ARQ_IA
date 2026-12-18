@@ -157,3 +157,11 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 - **Interfaz:** `ProjectHeader.tsx` permite editar, archivar/reactivar y eliminar con confirmacion; el sidebar marca archivados; `FileWorkspace` y `ReportsView` eliminan archivos y reportes con confirmacion.
 - **Verificacion:** 128 pruebas backend aprobadas (+2 opt-in omitidas: Ollama y PostgreSQL), 23 pruebas Vitest y 1 E2E Playwright; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
 - **Documentacion:** ADR-0014 y actualizacion de `API.md`, `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md`, `AGENTS.md`, `README.md` y `CHANGELOG.md`.
+
+## 14. Actualizacion 2026-12-17 - Consulta de auditoria por proyecto (P2-12)
+
+- **Endpoint:** `GET /api/v1/projects/{project_id}/audit` devuelve eventos del proyecto paginados y ordenados del mas reciente al mas antiguo, con filtros opcionales `action` y `entity_type`; `404` si el proyecto no existe y `422` con paginacion invalida.
+- **Contrato:** `app/schemas/audit.py` (`AuditEventRead`, `AuditListResponse`), cubierto por la prueba de contrato con `AuditEvent` en `types.ts`.
+- **Interfaz:** nueva pestana `Auditoria` (`AuditView.tsx`) con listado, actualizacion y paginacion; el E2E valida la navegacion por teclado y ejecuta axe sobre la pestana.
+- **Verificacion:** 131 pruebas backend aprobadas (+2 opt-in omitidas: Ollama y PostgreSQL), 24 pruebas Vitest y 1 E2E Playwright; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
+- **Documentacion:** ADR-0015 y actualizacion de `API.md`, `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md`, `AGENTS.md`, `README.md` y `CHANGELOG.md`.

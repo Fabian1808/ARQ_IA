@@ -2,7 +2,7 @@
 
 **Version:** 0.5 · **Fecha:** 2026-12-17\
 **Stack:** React 19 + TypeScript 5.9 + Vite 8\
-**Pruebas:** Vitest 5 + jsdom + Testing Library (23 pruebas) y Playwright E2E (1 flujo)\
+**Pruebas:** Vitest 5 + jsdom + Testing Library (24 pruebas) y Playwright E2E (1 flujo)\
 **Calidad:** ESLint 10 + Prettier 3 y presupuesto de bundle en el build\
 **Accesibilidad:** `@axe-core/playwright` (WCAG 2.1 A/AA) en el flujo E2E
 
@@ -37,6 +37,7 @@ apps/frontend/
       AnalysisView.tsx
       GeometryViewer.tsx Visor SVG 2D de solo lectura (capas y handles)
       ReportsView.tsx
+      AuditView.tsx      Consulta paginada de eventos de auditoria
       ChatPanel.tsx
       AiStatusBadge.tsx
       Notice.tsx
@@ -65,7 +66,7 @@ npm run lint       # ESLint (flat config, TS, React Hooks/Refresh)
 npm run format     # Prettier --write
 npm run format:check  # verifica formato sin modificar
 npm run typecheck  # tsc --noEmit
-npm test           # Vitest, 23 pruebas
+npm test           # Vitest, 24 pruebas
 npm run build      # typecheck + build en dist/ + presupuesto de bundle
 npm run bundle:check  # valida dist/assets contra el presupuesto gzip
 npm run preview    # vista previa del build
@@ -113,8 +114,9 @@ FastAPI monta `apps/frontend/dist` en `/app/` y redirige `/` a `/app/`. El build
 2. **Carga DXF:** validacion de extension en cliente y servidor; se muestra tamano, version y SHA-256. Tras cargar, se ejecuta el analisis automaticamente.
 3. **Analisis:** tras cargar el DXF se envia `POST /files/{id}/analyze` (respuesta `202` con tarea `pending`); la interfaz consulta `GET /tasks/{id}` cada 400 ms hasta un estado terminal, muestra la etapa (`progress`) con barra de progreso y permite cancelar con `POST /tasks/{id}/cancel`. Si el analisis termina, muestra resumen (polilineas, validas, abiertas, invalidas, advertencias, entidades, capas, textos), fuente, unidades `$INSUNITS`, version DXF, tolerancia, tabla de areas/perimetros en unidades del dibujo y en m²/m cuando se conocen, advertencias e inventario. El inventario de capas incluye las capas usadas por entidades aunque falten en la tabla `LAYER` del DXF; se marcan como "capa implicita" para distinguirlas de las definidas. Los estados `failed` y `cancelled` se muestran con aviso y sin resultados. Para analisis completados se muestra el visor geometrico 2D de solo lectura (`GET /tasks/{id}/geometry`) con contornos SVG por capa, casillas para ocultar capas, handles opcionales, aviso de truncado y reintento ante error.
 4. **Reportes y eliminacion:** descarga directa JSON/CSV/XLSX desde el resultado y listado paginado del proyecto; archivos y reportes se eliminan con confirmacion y refresco de la actividad (el historial de analisis se conserva al eliminar un archivo).
-5. **Asistente:** contexto automatico (ultimo analisis), tarea o reporte; opcion de desactivar el contexto; conversacion con `conversation_id`; restauracion del historial por proyecto desde el backend y boton "Nueva conversacion"; respuesta con proveedor, modelo, duracion, tokens y detalle del contexto enviado. Si Ollama no esta disponible o el semaforo de concurrencia devuelve `ai_busy`, se muestra un aviso accionable y el error 503 del backend.
-6. **Resiliencia:** `ErrorBoundary` envuelve la aplicacion; ante un error de render muestra un mensaje, permite recargar y copiar un diagnostico (fecha, URL, navegador, error y pila) sin dejar la pantalla en blanco.
+5. **Auditoria:** pestana con los eventos del proyecto (`GET /projects/{id}/audit`), paginacion incremental ("Cargar mas eventos"), actualizacion manual y resumen de detalles; es de solo lectura.
+6. **Asistente:** contexto automatico (ultimo analisis), tarea o reporte; opcion de desactivar el contexto; conversacion con `conversation_id`; restauracion del historial por proyecto desde el backend y boton "Nueva conversacion"; respuesta con proveedor, modelo, duracion, tokens y detalle del contexto enviado. Si Ollama no esta disponible o el semaforo de concurrencia devuelve `ai_busy`, se muestra un aviso accionable y el error 503 del backend.
+7. **Resiliencia:** `ErrorBoundary` envuelve la aplicacion; ante un error de render muestra un mensaje, permite recargar y copiar un diagnostico (fecha, URL, navegador, error y pila) sin dejar la pantalla en blanco.
 
 ## 6. Privacidad y limites
 
@@ -140,6 +142,7 @@ Cobertura funcional:
 - Carga inicial de proyectos, actividad y estado de IA.
 - Creacion de proyecto y seleccion posterior.
 - Edicion y archivado del proyecto, y eliminacion de proyecto, archivo y reporte con confirmacion.
+- Auditoria del proyecto: carga de eventos, resumen de detalles y paginacion con "Cargar mas eventos".
 - Carga de un DXF simulado, analisis automatico, visualizacion de 20 m²/18 m, advertencia y enlace XLSX; pestana de reportes con enlace CSV.
 - Analisis asincrono: la UI recibe `202` `pending`, consulta `GET /tasks/{id}` hasta `completed` y muestra la etapa; tambien cubre cancelacion con `POST /tasks/{id}/cancel` y aviso "Analisis cancelado".
 - Chat con contexto de tarea (`task_id`), historial local y metadatos del contexto.

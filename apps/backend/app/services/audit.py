@@ -1,8 +1,9 @@
-"""Registro de eventos de auditoria."""
+"""Registro y consulta de eventos de auditoria."""
 
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.entities import AuditEvent
@@ -29,3 +30,32 @@ def record_audit_event(
     )
     db.add(event)
     return event
+
+
+def list_project_audit(
+    db: Session,
+    project_id: UUID,
+    *,
+    action: str | None = None,
+    entity_type: str | None = None,
+    limit: int,
+    offset: int,
+) -> tuple[list[AuditEvent], int]:
+    """Devuelve eventos de auditoria del proyecto, del mas reciente al mas antiguo."""
+    from app.services.projects import get_project
+
+    get_project(db, project_id)
+    filters = [AuditEvent.project_id == project_id]
+    if action:
+        filters.append(AuditEvent.action == action)
+    if entity_type:
+        filters.append(AuditEvent.entity_type == entity_type)
+    total = db.scalar(select(func.count()).select_from(AuditEvent).where(*filters)) or 0
+    statement = (
+        select(AuditEvent)
+        .where(*filters)
+        .order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return list(db.scalars(statement)), total

@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 from app.main import create_app
-from app.schemas import analysis, chat, file, geometry, project, report
+from app.schemas import analysis, audit, chat, file, geometry, project, report
 from pydantic import BaseModel
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -23,6 +23,7 @@ SCHEMA_TO_INTERFACE: dict[str, type[BaseModel]] = {
     "ProjectRead": project.ProjectRead,
     "ProjectCreate": project.ProjectCreate,
     "ProjectUpdate": project.ProjectUpdate,
+    "AuditEventRead": audit.AuditEventRead,
     "FileRead": file.FileRead,
     "SummaryInfo": analysis.SummaryInfo,
     "PolylineResult": analysis.PolylineResult,
@@ -54,6 +55,7 @@ INTERFACE_ALIASES: dict[str, str] = {
     "ProjectRead": "Project",
     "ProjectCreate": "CreateProjectPayload",
     "ProjectUpdate": "UpdateProjectPayload",
+    "AuditEventRead": "AuditEvent",
     "FileRead": "StoredFile",
     "TaskResponse": "Analysis",
     "ReportRead": "Report",

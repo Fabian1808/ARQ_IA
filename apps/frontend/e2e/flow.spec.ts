@@ -73,6 +73,13 @@ test("crea proyecto, analiza FX-01, descarga reporte y conserva actividad", asyn
   await expect(reportsTab).toBeFocused();
   await expectNoAxeViolations(page, "pestana Reportes");
 
+  await page.keyboard.press("ArrowRight");
+  const auditTab = page.getByRole("tab", { name: "Auditoria" });
+  await expect(auditTab).toHaveAttribute("aria-selected", "true");
+  await expect(auditTab).toBeFocused();
+  await expect(page.getByRole("heading", { name: /Registro de auditoria/ })).toBeVisible();
+  await expectNoAxeViolations(page, "pestana Auditoria");
+
   await page.keyboard.press("End");
   const assistantTab = page.getByRole("tab", { name: "Asistente" });
   await expect(assistantTab).toHaveAttribute("aria-selected", "true");

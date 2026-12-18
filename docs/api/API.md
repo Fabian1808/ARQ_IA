@@ -116,6 +116,30 @@ Actualiza metadatos o el estado del proyecto (`active`/`archived`). Cuerpo parci
 
 Elimina el proyecto con sus archivos, tareas, reportes y su directorio local en `data/projects/<project_id>/`; audita `project.deleted` (con `project_id: null` para conservar el evento tras borrar). Responde `204` sin cuerpo. Si el proyecto tiene tareas activas (`pending`, `running`, `cancelling`) responde `409 conflict` y no elimina nada.
 
+### GET `/api/v1/projects/{project_id}/audit`
+
+Consulta de solo lectura de los eventos de auditoria del proyecto, del mas reciente al mas antiguo. Parametros `action` y `entity_type` (filtros exactos opcionales), `limit` (1-100, por defecto 20) y `offset` (>= 0). Devuelve `404 not_found` si el proyecto no existe.
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "project_id": "uuid",
+      "actor": "local_user",
+      "action": "project.updated",
+      "entity_type": "project",
+      "entity_id": "uuid",
+      "details": {"fields": ["status"], "status": "archived", "previous_status": "active"},
+      "created_at": "2026-12-17T10:00:00Z"
+    }
+  ],
+  "total": 1,
+  "limit": 20,
+  "offset": 0
+}
+```
+
 ### POST `/api/v1/projects/{project_id}/files`
 
 Carga segura de un archivo (`multipart/form-data`, campo `file`).
