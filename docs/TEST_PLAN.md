@@ -40,7 +40,7 @@ Notas sobre fixtures:
 
 ## 3. Pruebas unitarias y de integracion implementadas (Fase 1, Dias 6-10 + refuerzo 2026-12-16)
 
-Estado actual: **145 pruebas backend aprobadas** (`pytest`, mas 2 opt-in omitidas por defecto: Ollama real y PostgreSQL), **27 pruebas frontend** (`Vitest`) y **1 flujo E2E** (`Playwright`). El backend incluye pruebas de geometria, integracion de analisis/reportes, analisis asincrono con progreso y cancelacion, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor, respaldo/restauracion, retencion/limpieza con deduplicacion por hash, CRUD de proyectos/archivos/reportes, versionado de archivos, busqueda y filtros, consulta de auditoria y contrato de tipos con la interfaz. El frontend suma pruebas de historial de chat, navegacion de pestanas, paginacion incremental, `ErrorBoundary`, polling de tareas, cancelacion, visor geometrico 2D, edicion/eliminacion, versionado, auditoria y filtros; Playwright valida el flujo de aceptacion en navegador real contra el build servido por FastAPI, el visor SVG con alternancia de capas, la carga de una nueva version, la navegacion por teclado, los filtros contra el backend y la accesibilidad con axe (WCAG 2.1 A/AA).
+Estado actual: **145 pruebas backend aprobadas** (`pytest`, mas 2 opt-in omitidas por defecto: Ollama real y PostgreSQL), **30 pruebas frontend** (`Vitest`) y **1 flujo E2E** (`Playwright`). El backend incluye pruebas de geometria, integracion de analisis/reportes, analisis asincrono con progreso y cancelacion, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor, respaldo/restauracion, retencion/limpieza con deduplicacion por hash, CRUD de proyectos/archivos/reportes, versionado de archivos, busqueda y filtros, consulta de auditoria y contrato de tipos con la interfaz. El frontend suma pruebas de historial de chat, navegacion de pestanas, paginacion incremental, `ErrorBoundary`, polling de tareas, cancelacion, visor geometrico 2D, edicion/eliminacion, versionado, auditoria, filtros, carga por arrastre, guia de Ollama, glosario de advertencias y diagnostico copiable; Playwright valida el flujo de aceptacion en navegador real contra el build servido por FastAPI, el visor SVG con alternancia de capas, la carga de una nueva version, la navegacion por teclado, los filtros contra el backend, la ayuda en contexto y la accesibilidad con axe (WCAG 2.1 A/AA).
 
 Cobertura funcional:
 
@@ -117,6 +117,7 @@ Las pruebas usan `fetch` falso, por lo que son deterministas y no requieren back
 - Restauracion del historial del asistente desde el backend, boton "Nueva conversacion" y navegacion de pestanas con flechas/Home/End.
 - Paginacion incremental: "Cargar mas (2 de 3)" en analisis y "Cargar mas reportes (1 de 2)" solicitan `offset` y agregan las entradas nuevas.
 - Busqueda y filtros: proyectos por texto/estado y limpieza; archivos por nombre; analisis con `status` repetible y fechas; reportes con `q` y fechas; auditoria con `action` y fechas; estados vacios por filtro.
+- Facilidad de uso: carga por arrastrar y soltar con rechazo de extension, guia de Ollama con comandos copiables y enlace de descarga, glosario de advertencias en el analisis y diagnostico tecnico copiable desde la cabecera.
 - `ErrorBoundary`: render de respaldo, detalle tecnico y copia de diagnostico al portapapeles.
 - Formato local de numeros, areas, longitudes, bytes, unidades y hashes.
 
@@ -125,7 +126,7 @@ Las pruebas usan `fetch` falso, por lo que son deterministas y no requieren back
 `apps/frontend/e2e/flow.spec.ts` se ejecuta contra el build servido por FastAPI y un servidor aislado (`scripts/e2e_server.py`) con SQLite y almacenamiento temporales, migraciones aplicadas e IA deshabilitada:
 
 - Crea un proyecto desde la interfaz, carga `tests/fixtures/dxf/fx01_rect_closed_m.dxf` y espera el analisis asincrono.
-- Comprueba 20 m², 18 m y ausencia de advertencias.
+- Comprueba 20 m², 18 m y ausencia de advertencias; abre la ayuda en contexto "Como leer este resultado" y verifica el boton "Copiar diagnostico" de la cabecera.
 - Descarga el reporte XLSX y verifica la extension.
 - Carga una nueva version del archivo desde el historial, comprueba la comparacion de hashes y la marca de version actual/anterior, y ejecuta axe sobre el workspace actualizado.
 - Ejecuta axe con WCAG 2.1 A/AA en inicio, workspace con analisis, workspace con versiones, Reportes y Asistente, exigiendo cero violaciones.

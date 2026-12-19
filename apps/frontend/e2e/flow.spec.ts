@@ -18,6 +18,7 @@ test("crea proyecto, analiza FX-01, descarga reporte y conserva actividad", asyn
 
   await page.goto("/app/");
   await expect(page.getByRole("heading", { name: "ARQ-AI" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copiar diagnostico" })).toBeVisible();
   await expectNoAxeViolations(page, "inicio");
 
   await page.getByRole("button", { name: "Nuevo proyecto" }).click();
@@ -41,6 +42,10 @@ test("crea proyecto, analiza FX-01, descarga reporte y conserva actividad", asyn
   await expect(page.getByText("20 m²").first()).toBeVisible();
   await expect(page.getByText("18 m").first()).toBeVisible();
   await expect(page.getByText("Sin advertencias para este analisis.")).toBeVisible();
+
+  // Ayuda en contexto: glosario de lectura del resultado.
+  await page.getByText("Como leer este resultado").click();
+  await expect(page.locator(".analysis-help")).toContainText("area util");
 
   // Visor 2D de solo lectura: contornos, capas y handles.
   await expect(page.getByRole("heading", { name: "Vista previa geometrica" })).toBeVisible();

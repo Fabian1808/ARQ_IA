@@ -1,4 +1,4 @@
-import { type ChangeEvent, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, type DragEvent, useMemo, useRef, useState } from "react";
 
 import {
   formatBytes,
@@ -88,6 +88,7 @@ export function FileWorkspace({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [versionError, setVersionError] = useState<string | null>(null);
   const [uploadingVersion, setUploadingVersion] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [fileSearch, setFileSearch] = useState("");
@@ -127,10 +128,8 @@ export function FileWorkspace({
     }
   };
 
-  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) {
+  const submitDxf = async (file: File | undefined) => {
+    if (!file || uploading) {
       return;
     }
     if (!file.name.toLowerCase().endsWith(".dxf")) {
@@ -139,6 +138,40 @@ export function FileWorkspace({
     }
     setUploadError(null);
     await onUpload(file);
+  };
+
+  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    await submitDxf(file);
+  };
+
+  const handleDragEnter = (event: DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    if (!uploading) {
+      setDragActive(true);
+    }
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    if (!uploading && event.dataTransfer) {
+      event.dataTransfer.dropEffect = "copy";
+    }
+  };
+
+  const handleDragLeave = (event: DragEvent<HTMLElement>) => {
+    const nextTarget = event.relatedTarget;
+    if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) {
+      return;
+    }
+    setDragActive(false);
+  };
+
+  const handleDrop = (event: DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    setDragActive(false);
+    void submitDxf(event.dataTransfer?.files?.[0]);
   };
 
   const handleVersionFile = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -162,7 +195,14 @@ export function FileWorkspace({
 
   return (
     <div className="workspace">
-      <section className="card upload-card" aria-label="Cargar archivo DXF">
+      <section
+        className={`card upload-card${dragActive ? " upload-card--active" : ""}`}
+        aria-label="Cargar archivo DXF"
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
         <div>
           <h3>Cargar plano DXF</h3>
           <p className="muted">
@@ -170,18 +210,28 @@ export function FileWorkspace({
             una copia en <code>working/</code>. Maximo 100 MB.
           </p>
         </div>
-        <label className="button button--primary upload-button">
-          {uploading ? "Subiendo y analizando…" : "Seleccionar DXF"}
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".dxf"
-            aria-label="Archivo DXF"
-            onChange={handleFile}
-            disabled={uploading}
-            hidden
-          />
-        </label>
+        <div className="upload-card__actions">
+          <label className="button button--primary upload-button">
+            {uploading ? "Subiendo y analizando…" : "Seleccionar DXF"}
+            <input
+              ref={inputRef}
+              type="file"
+              accept=".dxf"
+              aria-label="Archivo DXF"
+              onChange={handleFile}
+              disabled={uploading}
+              hidden
+            />
+          </label>
+          <p
+            className={dragActive ? "upload-card__drop" : "muted upload-card__hint"}
+            role={dragActive ? "status" : undefined}
+          >
+            {dragActive
+              ? "Suelte el archivo .dxf para cargarlo"
+              : "Tambien puede arrastrar y soltar un archivo .dxf aqui."}
+          </p>
+        </div>
         {uploadError ? <p className="field-error">{uploadError}</p> : null}
       </section>
 

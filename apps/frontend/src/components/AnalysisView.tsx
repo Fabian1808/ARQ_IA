@@ -11,6 +11,7 @@ import {
   unitSymbol,
 } from "../format";
 import type { Analysis } from "../types";
+import { warningHelpFor } from "../warningHelp";
 import { GeometryViewer } from "./GeometryViewer";
 
 interface AnalysisViewProps {
@@ -30,6 +31,8 @@ export function AnalysisView({ analysis, onOpenReports }: AnalysisViewProps) {
     : analysis.status === "completed_with_warnings"
       ? "warning"
       : "ok";
+
+  const warningCodeList = [...new Set(analysis.warnings.map((warning) => warning.code))];
 
   const cards = [
     { label: "Polilineas", value: summary.detected },
@@ -181,6 +184,50 @@ export function AnalysisView({ analysis, onOpenReports }: AnalysisViewProps) {
       ) : (
         <p className="muted">Sin advertencias para este analisis.</p>
       )}
+
+      <details className="subsection">
+        <summary>Como leer este resultado</summary>
+        <ul className="plain-list analysis-help">
+          <li>
+            El <strong>area</strong> es geometrica de contornos cerrados validos; no es area util ni
+            considera huecos, espesores o normativa.
+          </li>
+          <li>
+            Las <strong>unidades</strong> salen de <code>$INSUNITS</code>; si no estan declaradas,
+            las medidas quedan en unidades del dibujo y no se convierten a metros.
+          </li>
+          <li>
+            La <strong>tolerancia</strong> numerica y el metodo acompanan cada resultado y el
+            reporte descargable.
+          </li>
+          <li>
+            Los resultados son <strong>observaciones</strong> para revision profesional, no
+            certificaciones.
+          </li>
+        </ul>
+        {warningCodeList.length > 0 ? (
+          <>
+            <h4>Glosario de advertencias de este analisis</h4>
+            <ul className="plain-list">
+              {warningCodeList.map((code) => {
+                const help = warningHelpFor(code);
+                return (
+                  <li key={code}>
+                    <code>{code}</code>:{" "}
+                    {help ? (
+                      <>
+                        <strong>{help.title}</strong> — {help.explanation}
+                      </>
+                    ) : (
+                      "Sin glosario especifico; revise el mensaje y el handle."
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        ) : null}
+      </details>
 
       <details className="subsection" open>
         <summary>Inventario del dibujo</summary>

@@ -164,6 +164,8 @@ describe("App", () => {
     expect(await screen.findByText("Resultado del analisis")).toBeInTheDocument();
     expect(screen.getAllByText("20 m²").length).toBeGreaterThan(0);
     expect(screen.getByText(/Unidades no definidas en el dibujo/)).toBeInTheDocument();
+    expect(screen.getByText("Como leer este resultado")).toBeInTheDocument();
+    expect(screen.getByText(/El dibujo no define un \$INSUNITS conocido/)).toBeInTheDocument();
     expect(screen.getAllByText("MUROS").length).toBeGreaterThan(0);
     expect(await screen.findByRole("img", { name: /Vista previa geometrica/ })).toBeInTheDocument();
     expect(calls.some((call) => call.path === "/files/f1/analyze")).toBe(true);
@@ -961,5 +963,130 @@ describe("App", () => {
           "/projects/p1/audit?limit=20&offset=0&action=project.created&created_from=2026-04-01&created_to=2026-04-30",
       ),
     ).toBe(true);
+  });
+
+  it("carga un DXF por arrastrar y soltar y rechaza extensiones no validas", async () => {
+    const uploaded = makeFile();
+    const analysis = makeAnalysis();
+    const task = makeTask();
+    const report = makeReport();
+    const files: unknown[] = [];
+    const tasks: unknown[] = [];
+    const reports: unknown[] = [];
+
+    const { calls } = installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [makeProject()], total: 1, limit: 50, offset: 0 },
+      }),
+      "GET /projects/p1/files": () => ({ body: { items: files, total: files.length } }),
+      "GET /projects/p1/tasks": () => ({
+        body: { items: tasks, total: tasks.length, limit: 20, offset: 0 },
+      }),
+      "GET /projects/p1/reports": () => ({
+        body: { items: reports, total: reports.length, limit: 20, offset: 0 },
+      }),
+      "POST /projects/p1/files": () => {
+        files.push(uploaded);
+        return { status: 201, body: uploaded };
+      },
+      "POST /files/f1/analyze": () => {
+        tasks.unshift(task);
+        reports.unshift(report);
+        return { status: 201, body: analysis };
+      },
+      "GET /tasks/t1/geometry": () => ({ body: makeGeometryPreview() }),
+    });
+
+    render(<App />);
+    await screen.findAllByText("Vivienda unifamiliar");
+
+    const uploadRegion = screen.getByRole("region", { name: "Cargar archivo DXF" });
+    fireEvent.dragEnter(uploadRegion);
+    expect(screen.getByRole("status")).toHaveTextContent("Suelte el archivo .dxf para cargarlo");
+    fireEvent.dragLeave(uploadRegion);
+
+    const invalid = new File(["texto"], "notas.txt", { type: "text/plain" });
+    fireEvent.drop(uploadRegion, { dataTransfer: { files: [invalid] } });
+    expect(await screen.findByText("Solo se aceptan archivos .dxf en ASCII.")).toBeInTheDocument();
+    expect(calls.some((call) => call.method === "POST" && call.path === "/projects/p1/files")).toBe(
+      false,
+    );
+
+    const valid = new File(["0\nSECTION\nEOF"], "fx01_rect_closed_m.dxf", {
+      type: "application/dxf",
+    });
+    fireEvent.drop(uploadRegion, { dataTransfer: { files: [valid] } });
+
+    expect(await screen.findByText("Resultado del analisis")).toBeInTheDocument();
+    expect(calls.some((call) => call.method === "POST" && call.path === "/projects/p1/files")).toBe(
+      true,
+    );
+  });
+
+  it("guia la instalacion de Ollama con comandos copiables y enlace de descarga", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    installFetchMock({
+      "GET /ai/status": () => ({
+        body: makeAIStatus({ available: false, model_available: false, error: "sin conexion" }),
+      }),
+      "GET /projects": () => ({
+        body: { items: [makeProject()], total: 1, limit: 50, offset: 0 },
+      }),
+      ...projectHandlers("p1"),
+      "GET /projects/p1/chat/history": () => ({
+        body: { items: [], total: 0, limit: 100, conversation_id: null },
+      }),
+    });
+
+    render(<App />);
+    await screen.findAllByText("Vivienda unifamiliar");
+    await user.click(screen.getByRole("tab", { name: /Asistente/ }));
+
+    expect(await screen.findByText("Ollama no esta listo")).toBeInTheDocument();
+    expect(screen.getByText("ollama serve", { selector: "code" })).toBeInTheDocument();
+    expect(screen.getByText("ollama pull qwen3.5:4b", { selector: "code" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Descargar Ollama" })).toHaveAttribute(
+      "href",
+      "https://ollama.com/download",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Copiar comandos" }));
+
+    expect(writeText).toHaveBeenCalledWith("ollama serve\nollama pull qwen3.5:4b");
+    expect(await screen.findByRole("button", { name: "Comandos copiados" })).toBeInTheDocument();
+  });
+
+  it("copia un diagnostico tecnico para soporte desde la cabecera", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [makeProject()], total: 1, limit: 50, offset: 0 },
+      }),
+      ...projectHandlers("p1", { files: [makeFile()], tasks: [makeTask()] }),
+    });
+
+    render(<App />);
+    await screen.findAllByText("Vivienda unifamiliar");
+    await user.click(screen.getByRole("button", { name: "Copiar diagnostico" }));
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const text = String(writeText.mock.calls[0][0]);
+    expect(text).toContain("ARQ-AI - diagnostico de interfaz");
+    expect(text).toContain("proyecto: Vivienda unifamiliar (p1)");
+    expect(text).toContain("ia: local/qwen3.5:4b");
+    expect(text).toContain("disponible=true");
+    expect(await screen.findByRole("button", { name: "Diagnostico copiado" })).toBeInTheDocument();
   });
 });

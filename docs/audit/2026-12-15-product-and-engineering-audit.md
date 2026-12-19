@@ -113,14 +113,14 @@ Brechas de facilidad:
 
 1. **Primer arranque:** ahora resuelto con `scripts/setup.ps1` y `scripts/dev.ps1`, pero falta un instalador o executable para usuarios no tecnicos.
 2. **Datos de ejemplo:** resuelto con `scripts/demo_seed.py`; falta un boton "crear proyecto de ejemplo" en la UI.
-3. **Ollama:** el badge informa, pero no guia la instalacion; agregar enlace y comando copiable cuando no esta disponible.
-4. **Carga de archivos:** solo selector; agregar arrastrar y soltar y progreso por etapas (subida, analisis, reporte).
-5. **Analisis largos:** no hay progreso ni cancelacion; con P0-2 esto se vuelve critico.
-6. **Historial:** el chat y la actividad no se recuperan completos tras recargar (P1-1, P1-2).
-7. **Verificacion visual:** sin visor, el arquitecto debe confiar en la tabla; es la mejora de producto mas importante despues de la robustez.
-8. **Gestion:** no se puede renombrar, archivar ni borrar; el espacio se llena y la lista se vuelve ruidosa.
-9. **Ayuda en contexto:** no hay enlaces a "como leer este resultado" ni glosario de advertencias.
-10. **Diagnostico:** falta un boton "copiar diagnostico" (version, hash, estado de IA, error) para soporte.
+3. **Ollama:** el badge informa, pero no guia la instalacion; agregar enlace y comando copiable cuando no esta disponible (resuelto 2026-12-19, ADR-0019: guia en el Asistente con comandos copiables, enlace de descarga y reintento).
+4. **Carga de archivos:** solo selector; agregar arrastrar y soltar y progreso por etapas (subida, analisis, reporte) (arrastrar y soltar resuelto 2026-12-19, ADR-0019; el progreso por etapas y la cancelacion llegaron con P0-2, ADR-0007).
+5. **Analisis largos:** no hay progreso ni cancelacion; con P0-2 esto se vuelve critico (resuelto 2026-12-17 con P0-2: cola, progreso por etapas, polling y cancelacion).
+6. **Historial:** el chat y la actividad no se recuperan completos tras recargar (P1-1, P1-2) (resuelto con paginacion incremental y restauracion del chat).
+7. **Verificacion visual:** sin visor, el arquitecto debe confiar en la tabla; es la mejora de producto mas importante despues de la robustez (resuelto 2026-12-17 con P2-6, ADR-0013).
+8. **Gestion:** no se puede renombrar, archivar ni borrar; el espacio se llena y la lista se vuelve ruidosa (resuelto 2026-12-17 con P2-4, ADR-0014).
+9. **Ayuda en contexto:** no hay enlaces a "como leer este resultado" ni glosario de advertencias (resuelto 2026-12-19, ADR-0019: seccion "Como leer este resultado" y glosario de advertencias en `warningHelp.ts`).
+10. **Diagnostico:** falta un boton "copiar diagnostico" (version, hash, estado de IA, error) para soporte (resuelto 2026-12-19, ADR-0019: boton en la cabecera ademas del diagnostico de `ErrorBoundary`).
 
 ## 7. Organizacion y mantenibilidad
 

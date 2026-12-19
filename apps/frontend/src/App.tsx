@@ -122,6 +122,7 @@ export function App() {
   const [aiStatus, setAiStatus] = useState<AIStatus | null>(null);
   const [aiStatusError, setAiStatusError] = useState<string | null>(null);
   const [notice, setNotice] = useState<AppNotice | null>(null);
+  const [diagnosticCopied, setDiagnosticCopied] = useState(false);
   const [tab, setTab] = useState<TabId>("workspace");
   const analysisRunRef = useRef(0);
   const taskFiltersRef = useRef<TaskFilterValues>({ ...DEFAULT_TASK_FILTERS });
@@ -913,6 +914,40 @@ export function App() {
     await refreshActivity(selectedProjectId);
   };
 
+  const diagnosticText = () =>
+    [
+      "ARQ-AI - diagnostico de interfaz",
+      `fecha: ${new Date().toISOString()}`,
+      `ubicacion: ${typeof window !== "undefined" ? window.location.href : "sin ubicacion"}`,
+      `navegador: ${typeof navigator !== "undefined" ? navigator.userAgent : "sin navegador"}`,
+      `vista: ${tab}`,
+      `proyecto: ${selectedProject ? `${selectedProject.name} (${selectedProject.id})` : "ninguno"}`,
+      `archivo: ${selectedFileId ?? "ninguno"}`,
+      `tarea: ${activeTaskId ?? "ninguna"}`,
+      `analisis: ${
+        analysis
+          ? `${analysis.status} · ${analysis.summary.valid}/${analysis.summary.detected} validas · ${analysis.summary.warnings} advertencias`
+          : "ninguno"
+      }`,
+      `ia: ${
+        aiStatus
+          ? `${aiStatus.provider}/${aiStatus.model} · habilitada=${aiStatus.enabled} · disponible=${aiStatus.available} · modelo=${aiStatus.model_available}${
+              aiStatus.error ? ` · error=${aiStatus.error}` : ""
+            }`
+          : `sin estado${aiStatusError ? ` (${aiStatusError})` : ""}`
+      }`,
+    ].join("\n");
+
+  const copyDiagnostic = async () => {
+    try {
+      await navigator.clipboard.writeText(diagnosticText());
+      setDiagnosticCopied(true);
+    } catch (error) {
+      setDiagnosticCopied(false);
+      showError(error, "No se pudo copiar el diagnostico");
+    }
+  };
+
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const currentIndex = TAB_IDS.indexOf(tab);
     let nextIndex: number | null = null;
@@ -950,6 +985,14 @@ export function App() {
         </div>
         <div className="app-header__actions">
           <AiStatusBadge status={aiStatus} error={aiStatusError} />
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            onClick={() => void copyDiagnostic()}
+            title="Copia un resumen tecnico para soporte, sin datos del DXF"
+          >
+            {diagnosticCopied ? "Diagnostico copiado" : "Copiar diagnostico"}
+          </button>
           <a
             className="button button--ghost button--small"
             href={DOCS_URL}

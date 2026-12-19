@@ -199,3 +199,12 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 - **Interfaz:** sidebar de proyectos con busqueda (debounce 250 ms), filtro de estado, contador filtrado y "Limpiar filtros"; `FileWorkspace` con busqueda local de archivos y filtros de analisis por estado y fechas; `ReportsView` con titulo y fechas; `AuditView` con accion y fechas; `api.ts` arma las consultas opcionales y `App.tsx` conserva filtros en "Cargar mas", descarta respuestas obsoletas y los reinicia al cambiar de proyecto. Cada vista distingue lista vacia de sin coincidencias.
 - **Pruebas:** 5 pruebas backend nuevas en `test_search_filters.py` (145 aprobadas + 2 opt-in omitidas), 2 pruebas Vitest nuevas (27 en total) y E2E ampliado con filtros y 8 escaneos axe; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
 - **Documentacion:** ADR-0018 y actualizacion de `API.md`, `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md`, `README.md`, `AGENTS.md`, auditoria y `CHANGELOG.md`.
+
+## 19. Actualizacion 2026-12-19 - Facilidad de uso en la interfaz (ADR-0019)
+
+- **Carga por arrastrar y soltar:** la tarjeta de carga DXF acepta `drop` de un `.dxf` con validacion de extension, estado textual anunciado mientras se arrastra y selector accesible como alternativa; no cambia el backend.
+- **Guia de Ollama:** `ChatPanel` muestra los comandos exactos (`ollama serve`, `ollama pull <modelo>`), boton para copiarlos, enlace a la descarga oficial y reintento cuando el servicio o el modelo no estan listos.
+- **Glosario en contexto:** `AnalysisView` agrega "Como leer este resultado" (area geometrica frente a area util, unidades `$INSUNITS`, tolerancia y alcance) y un glosario de codigos de advertencia en `src/warningHelp.ts`.
+- **Diagnostico copiable:** boton "Copiar diagnostico" en la cabecera con fecha, vista, proyecto, archivo, tarea, resumen y estado de IA (sin contenido del DXF ni tokens), con confirmacion visible y error accesible si el portapapeles falla.
+- **Pruebas y verificacion:** 3 pruebas Vitest nuevas (30 en total), cobertura del glosario en la prueba de analisis y comprobaciones E2E de la ayuda y el boton de diagnostico; 145 pruebas backend aprobadas (+2 opt-in omitidas), `ruff`, `mypy`, ESLint, Prettier, `tsc`, Vitest, build con presupuesto y E2E Playwright con 8 escaneos axe en verde.
+- **Documentacion:** ADR-0019 y actualizacion de `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md`, `README.md`, `AGENTS.md`, auditoria y `CHANGELOG.md`.

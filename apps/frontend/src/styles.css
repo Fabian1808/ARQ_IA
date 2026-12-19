@@ -586,6 +586,34 @@ a {
   gap: 1rem;
   flex-wrap: wrap;
   border-left: 4px solid var(--accent);
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+
+.upload-card--active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  border-left-style: dashed;
+}
+
+.upload-card__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+  text-align: right;
+}
+
+.upload-card__hint,
+.upload-card__drop {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.upload-card__drop {
+  color: #145b66;
+  font-weight: 600;
 }
 
 .upload-button {
@@ -897,6 +925,10 @@ a {
   padding-top: 0.7rem;
 }
 
+.analysis-help {
+  margin-bottom: 0.5rem;
+}
+
 .download-row {
   display: flex;
   align-items: center;
@@ -1132,6 +1164,22 @@ a {
   flex-wrap: wrap;
 }
 
+.ai-guide__steps {
+  margin: 0.4rem 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.ai-guide__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+}
+
 .error-fallback {
   max-width: 760px;
   margin: 2rem auto;
@@ -1296,6 +1344,10 @@ a {
 .notice__body {
   flex: 1;
   min-width: 0;
+}
+
+.notice .button--link {
+  color: inherit;
 }
 
 .notice__title {

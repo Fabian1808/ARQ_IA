@@ -1,8 +1,8 @@
-# ARQ-AI - Interfaz web (Dia 10 + refuerzo 2026-12-16 + analisis asincrono 2026-12-17 + filtros 2026-12-19)
+# ARQ-AI - Interfaz web (Dia 10 + refuerzo 2026-12-16 + analisis asincrono 2026-12-17 + filtros y facilidad de uso 2026-12-19)
 
-**Version:** 0.6 · **Fecha:** 2026-12-19\
+**Version:** 0.7 · **Fecha:** 2026-12-19\
 **Stack:** React 19 + TypeScript 5.9 + Vite 8\
-**Pruebas:** Vitest 5 + jsdom + Testing Library (27 pruebas) y Playwright E2E (1 flujo)\
+**Pruebas:** Vitest 5 + jsdom + Testing Library (30 pruebas) y Playwright E2E (1 flujo)\
 **Calidad:** ESLint 10 + Prettier 3 y presupuesto de bundle en el build\
 **Accesibilidad:** `@axe-core/playwright` (WCAG 2.1 A/AA) en el flujo E2E
 
@@ -29,6 +29,7 @@ apps/frontend/
     api.ts              Cliente HTTP tipado y errores
     types.ts            Contratos de la API v1
     format.ts           Formato es-PE, unidades, hashes y estados
+    warningHelp.ts      Glosario de codigos de advertencia del motor geometrico
     styles.css          Diseno responsive sin framework externo
     components/
       ProjectSidebar.tsx
@@ -66,7 +67,7 @@ npm run lint       # ESLint (flat config, TS, React Hooks/Refresh)
 npm run format     # Prettier --write
 npm run format:check  # verifica formato sin modificar
 npm run typecheck  # tsc --noEmit
-npm test           # Vitest, 27 pruebas
+npm test           # Vitest, 30 pruebas
 npm run build      # typecheck + build en dist/ + presupuesto de bundle
 npm run bundle:check  # valida dist/assets contra el presupuesto gzip
 npm run preview    # vista previa del build
@@ -77,11 +78,11 @@ npm run test:e2e   # build + Playwright (requiere Chrome o Chromium)
 
 - **ESLint 10 (flat config):** `eslint.config.js` aplica `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks` (incluida la regla `set-state-in-effect`, con una excepcion documentada en el reinicio de proyecto de `App.tsx`) y `eslint-plugin-react-refresh`. `npm run lint` no admite errores.
 - **Prettier 3:** `.prettierrc.json` fija `printWidth: 100`, punto y coma, comillas dobles y coma final. `npm run format:check` se ejecuta en CI y en `scripts/check.ps1`.
-- **Presupuesto de bundle:** `scripts/check-bundle.mjs` se ejecuta al final de `npm run build`; falla si el total gzip de `dist/assets` supera **150 kB en JavaScript** o **30 kB en CSS**. El build actual ronda 84 kB JS y 4 kB CSS gzip, dejando margen para crecer sin descuidar el peso.
+- **Presupuesto de bundle:** `scripts/check-bundle.mjs` se ejecuta al final de `npm run build`; falla si el total gzip de `dist/assets` supera **150 kB en JavaScript** o **30 kB en CSS**. El build actual ronda 88 kB JS y 4,4 kB CSS gzip, dejando margen para crecer sin descuidar el peso.
 
 ### Pruebas E2E
 
-`npm run test:e2e` compila la interfaz y ejecuta `apps/frontend/e2e/flow.spec.ts` contra un backend aislado (`scripts/e2e_server.py`) que usa SQLite y almacenamiento temporales, aplica migraciones Alembic y deshabilita la IA. El flujo crea un proyecto, carga `fx01_rect_closed_m.dxf`, espera el analisis asincrono, comprueba 20 m² / 18 m sin advertencias, descarga el XLSX, carga una nueva version (FX-03) y comprueba la comparacion de hashes, recarga y recupera la actividad y el resultado. Tambien valida el visor geometrico 2D (SVG con contornos visibles y alternancia de capas). Ademas ejecuta axe (WCAG 2.1 A/AA) en inicio, workspace con analisis, workspace con versiones, Reportes, Auditoria, Asistente, reportes filtrados sin resultados y auditoria con filtros (8 escaneos), y valida la navegacion por teclado del `tablist` con flechas, Home y End. Tambien ejercita la busqueda de proyectos, la busqueda de archivos, los filtros de analisis, reportes y auditoria contra el backend real y el boton "Limpiar filtros".
+`npm run test:e2e` compila la interfaz y ejecuta `apps/frontend/e2e/flow.spec.ts` contra un backend aislado (`scripts/e2e_server.py`) que usa SQLite y almacenamiento temporales, aplica migraciones Alembic y deshabilita la IA. El flujo crea un proyecto, carga `fx01_rect_closed_m.dxf`, espera el analisis asincrono, comprueba 20 m² / 18 m sin advertencias, descarga el XLSX, carga una nueva version (FX-03) y comprueba la comparacion de hashes, recarga y recupera la actividad y el resultado. Tambien valida el visor geometrico 2D (SVG con contornos visibles y alternancia de capas). Ademas ejecuta axe (WCAG 2.1 A/AA) en inicio, workspace con analisis, workspace con versiones, Reportes, Auditoria, Asistente, reportes filtrados sin resultados y auditoria con filtros (8 escaneos), y valida la navegacion por teclado del `tablist` con flechas, Home y End. Tambien ejercita la busqueda de proyectos, la busqueda de archivos, los filtros de analisis, reportes y auditoria contra el backend real y el boton "Limpiar filtros"; abre la ayuda en contexto del resultado y verifica la presencia del boton de diagnostico en la cabecera.
 
 - En local se puede usar el Chrome instalado con `$env:ARQAI_E2E_CHANNEL="chrome"`; si no, Playwright usa su Chromium (`npx playwright install chromium`).
 - El puerto por defecto es `8010` (`ARQAI_E2E_PORT` lo cambia) y Python se busca en `.venv` o en `ARQAI_PYTHON`.
@@ -111,12 +112,12 @@ FastAPI monta `apps/frontend/dist` en `/app/` y redirige `/` a `/app/`. El build
 ## 5. Flujos cubiertos
 
 1. **Proyecto:** listado, creacion con nombre/descripcion/disciplinas y seleccion. `ProjectHeader` permite editar metadatos, archivar/reactivar y eliminar con confirmacion; el sidebar marca los proyectos archivados. Al cambiar de proyecto se cargan archivos, tareas y reportes.
-2. **Carga DXF y versiones:** validacion de extension en cliente y servidor; se muestra tamano, version y SHA-256. Tras cargar, se ejecuta el analisis automaticamente. Al seleccionar un archivo se consulta `GET /files/{id}/versions` y se muestra el historial (version actual/anterior, tamano, fecha, SHA-256, autor y comparacion con la version previa). "Cargar nueva version" sube otro `.dxf` con `POST /files/{id}/versions`, refresca archivos, tareas y versiones y no lanza el analisis automaticamente. Cada version conserva su original y su copia de trabajo.
-3. **Analisis:** tras cargar el DXF se envia `POST /files/{id}/analyze` (respuesta `202` con tarea `pending`); la interfaz consulta `GET /tasks/{id}` cada 400 ms hasta un estado terminal, muestra la etapa (`progress`) con barra de progreso y permite cancelar con `POST /tasks/{id}/cancel`. Si el analisis termina, muestra resumen (polilineas, validas, abiertas, invalidas, advertencias, entidades, capas, textos), fuente, unidades `$INSUNITS`, version DXF, tolerancia, tabla de areas/perimetros en unidades del dibujo y en m²/m cuando se conocen, advertencias e inventario. El inventario de capas incluye las capas usadas por entidades aunque falten en la tabla `LAYER` del DXF; se marcan como "capa implicita" para distinguirlas de las definidas. Los estados `failed` y `cancelled` se muestran con aviso y sin resultados. Para analisis completados se muestra el visor geometrico 2D de solo lectura (`GET /tasks/{id}/geometry`) con contornos SVG por capa, casillas para ocultar capas, handles opcionales, aviso de truncado y reintento ante error.
+2. **Carga DXF y versiones:** validacion de extension en cliente y servidor; se muestra tamano, version y SHA-256. La tarjeta de carga acepta el selector o arrastrar y soltar un `.dxf` (con aviso textual mientras se arrastra). Tras cargar, se ejecuta el analisis automaticamente. Al seleccionar un archivo se consulta `GET /files/{id}/versions` y se muestra el historial (version actual/anterior, tamano, fecha, SHA-256, autor y comparacion con la version previa). "Cargar nueva version" sube otro `.dxf` con `POST /files/{id}/versions`, refresca archivos, tareas y versiones y no lanza el analisis automaticamente. Cada version conserva su original y su copia de trabajo.
+3. **Analisis:** tras cargar el DXF se envia `POST /files/{id}/analyze` (respuesta `202` con tarea `pending`); la interfaz consulta `GET /tasks/{id}` cada 400 ms hasta un estado terminal, muestra la etapa (`progress`) con barra de progreso y permite cancelar con `POST /tasks/{id}/cancel`. Si el analisis termina, muestra resumen (polilineas, validas, abiertas, invalidas, advertencias, entidades, capas, textos), fuente, unidades `$INSUNITS`, version DXF, tolerancia, tabla de areas/perimetros en unidades del dibujo y en m²/m cuando se conocen, advertencias e inventario. El inventario de capas incluye las capas usadas por entidades aunque falten en la tabla `LAYER` del DXF; se marcan como "capa implicita" para distinguirlas de las definidas. Los estados `failed` y `cancelled` se muestran con aviso y sin resultados. Para analisis completados se muestra el visor geometrico 2D de solo lectura (`GET /tasks/{id}/geometry`) con contornos SVG por capa, casillas para ocultar capas, handles opcionales, aviso de truncado y reintento ante error. La seccion desplegable "Como leer este resultado" resume el alcance del area geometrica, las unidades `$INSUNITS`, la tolerancia y un glosario de los codigos de advertencia presentes (`warningHelp.ts`).
 4. **Reportes y eliminacion:** descarga directa JSON/CSV/XLSX desde el resultado y listado paginado del proyecto; archivos y reportes se eliminan con confirmacion y refresco de la actividad (el historial de analisis se conserva al eliminar un archivo).
 5. **Auditoria:** pestana con los eventos del proyecto (`GET /projects/{id}/audit`), paginacion incremental ("Cargar mas eventos"), actualizacion manual y resumen de detalles; es de solo lectura.
-6. **Asistente:** contexto automatico (ultimo analisis), tarea o reporte; opcion de desactivar el contexto; conversacion con `conversation_id`; restauracion del historial por proyecto desde el backend y boton "Nueva conversacion"; respuesta con proveedor, modelo, duracion, tokens y detalle del contexto enviado. Si Ollama no esta disponible o el semaforo de concurrencia devuelve `ai_busy`, se muestra un aviso accionable y el error 503 del backend.
-7. **Resiliencia:** `ErrorBoundary` envuelve la aplicacion; ante un error de render muestra un mensaje, permite recargar y copiar un diagnostico (fecha, URL, navegador, error y pila) sin dejar la pantalla en blanco.
+6. **Asistente:** contexto automatico (ultimo analisis), tarea o reporte; opcion de desactivar el contexto; conversacion con `conversation_id`; restauracion del historial por proyecto desde el backend y boton "Nueva conversacion"; respuesta con proveedor, modelo, duracion, tokens y detalle del contexto enviado. Si Ollama no esta disponible o el semaforo de concurrencia devuelve `ai_busy`, se muestra un aviso accionable y el error 503 del backend; cuando falta el servicio o el modelo, la guia indica los comandos exactos (`ollama serve`, `ollama pull <modelo>`), permite copiarlos, enlaza la descarga de Ollama y ofrece reintentar.
+7. **Resiliencia y diagnostico:** `ErrorBoundary` envuelve la aplicacion; ante un error de render muestra un mensaje, permite recargar y copiar un diagnostico (fecha, URL, navegador, error y pila) sin dejar la pantalla en blanco. La cabecera ofrece "Copiar diagnostico" con fecha, vista, proyecto, archivo, tarea, resumen del analisis y estado de IA, sin contenido del DXF ni tokens; confirma con "Diagnostico copiado" o avisa si el portapapeles falla.
 8. **Busqueda y filtros:** el sidebar filtra proyectos por texto (debounce de 250 ms) y estado (`active`/`archived`), con contador filtrado y "Limpiar filtros". El workspace filtra archivos por nombre en cliente y el historial de analisis por estado (`active`, `completed`, `completed_with_warnings`, `failed`, `cancelled`) y rango de fechas. Reportes filtra por titulo y fechas; Auditoria por accion y fechas. Los listados paginados consultan al backend con `q`, `status`, `created_from` y `created_to`, conservan los filtros al cargar mas paginas y distinguen "sin datos" de "sin coincidencias". Al cambiar de proyecto se reinician los filtros de actividad y se descartan respuestas obsoletas (ver ADR-0018).
 
 ## 6. Privacidad y limites
@@ -145,11 +146,14 @@ Cobertura funcional:
 - Edicion y archivado del proyecto, y eliminacion de proyecto, archivo y reporte con confirmacion.
 - Auditoria del proyecto: carga de eventos, resumen de detalles y paginacion con "Cargar mas eventos".
 - Busqueda y filtros: proyectos por texto/estado con contador y limpieza; archivos por nombre con estado vacio especifico; analisis, reportes y auditoria envian `q`, `status` repetible, fechas y `action` al backend, muestran el mensaje de sin coincidencias y limpian filtros.
-- Carga de un DXF simulado, analisis automatico, visualizacion de 20 m²/18 m, advertencia y enlace XLSX; pestana de reportes con enlace CSV.
+- Carga de un DXF simulado, analisis automatico, visualizacion de 20 m²/18 m, advertencia, glosario "Como leer este resultado" y enlace XLSX; pestana de reportes con enlace CSV.
+- Carga por arrastrar y soltar: `dragEnter` muestra el aviso textual, un archivo no `.dxf` se rechaza sin subir y un `.dxf` valido dispara la carga y el analisis.
 - Historial de versiones del archivo seleccionado y carga de una nueva version con refresco del listado de archivos y del historial.
 - Analisis asincrono: la UI recibe `202` `pending`, consulta `GET /tasks/{id}` hasta `completed` y muestra la etapa; tambien cubre cancelacion con `POST /tasks/{id}/cancel` y aviso "Analisis cancelado".
 - Chat con contexto de tarea (`task_id`), historial local y metadatos del contexto.
 - Error 503 del asistente con mensaje que indica `ollama serve`.
+- Guia de Ollama no listo: comandos `ollama serve` y `ollama pull <modelo>`, enlace de descarga y copia de ambos comandos al portapapeles.
+- Diagnostico copiable desde la cabecera con proyecto, tarea y estado de IA.
 - Restauracion del historial del asistente desde el backend y reinicio con "Nueva conversacion".
 - Navegacion de pestanas con teclado (flechas/Home/End) y atributos ARIA.
 - Paginacion incremental: historial y reportes muestran "Cargar mas (X de Y)" y solicitan `offset` siguiente sin duplicar entradas.
@@ -174,4 +178,5 @@ La API de proyectos devuelve tareas y reportes con `limit`/`offset`. La interfaz
 - El mismo E2E comprueba la navegacion del `tablist` con flechas, Home y End, y que el foco acompana a la pestana activa.
 - Diseno responsive: panel lateral en escritorio y columna unica en pantallas menores.
 - Textos en espanol y montos/unidades con formato local.
-- Fallback de error (`ErrorBoundary`) con recarga y diagnostico copiable.
+- Fallback de error (`ErrorBoundary`) con recarga y diagnostico copiable, y diagnostico de soporte en la cabecera.
+- La ayuda en contexto usa `<details>`/`<summary>` nativos y el estado de arrastre se anuncia con `role="status"`; el glosario y los comandos de Ollama se leen como texto plano.

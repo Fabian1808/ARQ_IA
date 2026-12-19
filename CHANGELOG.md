@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y mejorado (2026-12-19 - Facilidad de uso en la interfaz)
+
+- **Carga DXF por arrastre:** la tarjeta de carga acepta arrastrar y soltar un `.dxf` con validación de extensión y estado textual visible; el selector accesible se conserva.
+- **Guía de Ollama:** cuando el servicio o el modelo no están listos, el Asistente muestra los comandos exactos (`ollama serve`, `ollama pull <modelo>`), un botón para copiarlos, enlace de descarga y reintento.
+- **Glosario en contexto:** la vista de análisis añade «Cómo leer este resultado» con alcance del área geométrica, unidades `$INSUNITS`, tolerancia y explicación de los códigos de advertencia presentes (`warningHelp.ts`).
+- **Diagnóstico copiable:** botón «Copiar diagnóstico» en la cabecera con fecha, vista, proyecto, archivo, tarea, resumen y estado de IA (sin datos del DXF); confirmación visible y manejo de error del portapapeles.
+- **Pruebas:** 3 pruebas Vitest nuevas (30 en total), cobertura del glosario en la prueba de análisis y comprobaciones E2E del diagnóstico y la ayuda en contexto; `pytest` 145 aprobadas (+2 opt-in omitidas), `ruff`, `mypy`, ESLint, Prettier, `tsc`, Vitest, build con presupuesto y E2E con axe en verde.
+- **Documentación:** ADR-0019 y actualización de `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md`, `README.md`, `AGENTS.md`, auditoría y `CHANGELOG.md`.
+
 ### Añadido y corregido (2026-12-19 - Búsqueda y filtros en listados)
 
 - **Proyectos:** `GET /api/v1/projects` acepta `q` (nombre/descripción, sin distinguir mayúsculas y con `%`/`_` literales), `status` (`active|archived`) y `created_from`/`created_to` (fechas inclusivas UTC); `total` refleja el resultado filtrado y un rango invertido responde `422 invalid_input`.

@@ -84,6 +84,7 @@ export function ChatPanel({
   const [includeContext, setIncludeContext] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedSetup, setCopiedSetup] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -135,6 +136,22 @@ export function ChatPanel({
   const aiBlocked = Boolean(
     aiStatus && (!aiStatus.enabled || !aiStatus.available || !aiStatus.model_available),
   );
+
+  const setupCommands = aiStatus
+    ? [
+        ...(aiStatus.available ? [] : ["ollama serve"]),
+        ...(aiStatus.model_available ? [] : [`ollama pull ${aiStatus.model}`]),
+      ]
+    : [];
+
+  const copySetupCommands = async () => {
+    try {
+      await navigator.clipboard.writeText(setupCommands.join("\n"));
+      setCopiedSetup(true);
+    } catch {
+      setCopiedSetup(false);
+    }
+  };
 
   const contextOptions = useMemo(() => {
     const options: Array<{ value: string; label: string }> = [
@@ -281,14 +298,37 @@ export function ChatPanel({
         {aiStatus && aiStatus.enabled && (!aiStatus.available || !aiStatus.model_available) ? (
           <Notice kind="info" title="Ollama no esta listo">
             <p>
-              Inicie el servicio con <code>ollama serve</code> y verifique el modelo{" "}
-              <code>{aiStatus.model}</code>. Estado:{" "}
-              {aiStatus.available ? "servicio activo" : "sin conexion"}
-              {aiStatus.model_available ? "" : " · modelo no instalado"}.{" "}
+              Inicie Ollama en este equipo y verifique el modelo <code>{aiStatus.model}</code>.
+              Estado: {aiStatus.available ? "servicio activo" : "sin conexion"}
+              {aiStatus.model_available ? "" : " · modelo no instalado"}.
+            </p>
+            <ol className="ai-guide__steps">
+              {setupCommands.map((command) => (
+                <li key={command}>
+                  <code>{command}</code>
+                </li>
+              ))}
+            </ol>
+            <div className="ai-guide__actions">
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => void copySetupCommands()}
+              >
+                {copiedSetup ? "Comandos copiados" : "Copiar comandos"}
+              </button>
+              <a
+                className="button button--link"
+                href="https://ollama.com/download"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Descargar Ollama
+              </a>
               <button type="button" className="button button--link" onClick={onRefreshAIStatus}>
                 Reintentar
               </button>
-            </p>
+            </div>
           </Notice>
         ) : null}
 
