@@ -93,6 +93,12 @@ Parametros de consulta:
 | --- | --- | --- | --- |
 | `limit` | entero | 20 | 1-100 |
 | `offset` | entero | 0 | >= 0 |
+| `q` | texto | sin filtro | 1-100 caracteres; busca en nombre y descripcion (sin distinguir mayusculas; `%` y `_` literales) |
+| `status` | texto | sin filtro | `active` o `archived` |
+| `created_from` | fecha `YYYY-MM-DD` | sin filtro | inclusive, desde 00:00 UTC |
+| `created_to` | fecha `YYYY-MM-DD` | sin filtro | inclusive, hasta 23:59:59.999 UTC del dia |
+
+`q` vacio o solo espacios equivale a sin filtro. Si `created_from` es posterior a `created_to` se responde `422 invalid_input` con `details.created_from` y `details.created_to`. `total` refleja el resultado filtrado.
 
 Respuesta 200:
 
@@ -118,7 +124,7 @@ Elimina el proyecto con sus archivos, tareas, reportes y su directorio local en 
 
 ### GET `/api/v1/projects/{project_id}/audit`
 
-Consulta de solo lectura de los eventos de auditoria del proyecto, del mas reciente al mas antiguo. Parametros `action` y `entity_type` (filtros exactos opcionales), `limit` (1-100, por defecto 20) y `offset` (>= 0). Devuelve `404 not_found` si el proyecto no existe.
+Consulta de solo lectura de los eventos de auditoria del proyecto, del mas reciente al mas antiguo. Parametros opcionales: `action` y `entity_type` (filtros exactos), `created_from`/`created_to` (`YYYY-MM-DD`, rango inclusivo UTC; `422 invalid_input` si el rango es invalido), `limit` (1-100, por defecto 20) y `offset` (>= 0). Devuelve `404 not_found` si el proyecto no existe.
 
 ```json
 {
@@ -177,7 +183,7 @@ Las rutas internas no se exponen en la API.
 
 ### GET `/api/v1/projects/{project_id}/files`
 
-Lista los archivos del proyecto (metadatos), ordenados por creacion descendente:
+Lista los archivos del proyecto (metadatos), ordenados por creacion descendente. Acepta `q` opcional (hasta 150 caracteres) para buscar por nombre de archivo sin distinguir mayusculas; `%` y `_` se tratan como literales y `total` refleja el filtro:
 
 ```json
 {"items": [], "total": 0}
@@ -416,7 +422,7 @@ Vista previa 2D de solo lectura para el visor. Solo aplica a tareas `analyze_dxf
 
 ### GET `/api/v1/projects/{project_id}/tasks`
 
-Lista paginada de tareas del proyecto, de la mas reciente a la mas antigua. Parametros `limit` (1-100, por defecto 20) y `offset` (>= 0). Devuelve 404 si el proyecto no existe.
+Lista paginada de tareas del proyecto, de la mas reciente a la mas antigua. Parametros `limit` (1-100, por defecto 20) y `offset` (>= 0), mas filtros opcionales: `status` repetible con estados validos (`pending`, `running`, `cancelling`, `completed`, `completed_with_warnings`, `failed`, `cancelled`, `pending_approval`, `approved`; un valor invalido devuelve `422 validation_error`), y `created_from`/`created_to` (`YYYY-MM-DD`, rango inclusivo UTC; `422 invalid_input` si el rango es invalido). `total` refleja el resultado filtrado. Devuelve 404 si el proyecto no existe.
 
 ```json
 {
@@ -487,7 +493,7 @@ Descarga el archivo del reporte. `format` por defecto `json`. Devuelve 404 `not_
 
 ### GET `/api/v1/projects/{project_id}/reports`
 
-Lista paginada de reportes del proyecto, del mas reciente al mas antiguo. Parametros `limit` (1-100, por defecto 20) y `offset` (>= 0). Cada elemento usa el contrato `ReportRead` descrito arriba; 404 si el proyecto no existe.
+Lista paginada de reportes del proyecto, del mas reciente al mas antiguo. Parametros `limit` (1-100, por defecto 20) y `offset` (>= 0), mas filtros opcionales: `q` (hasta 150 caracteres, busca en el titulo sin distinguir mayusculas y escapa `%`/`_`) y `created_from`/`created_to` (`YYYY-MM-DD`, rango inclusivo UTC; `422 invalid_input` si el rango es invalido). `total` refleja el resultado filtrado. Cada elemento usa el contrato `ReportRead` descrito arriba; 404 si el proyecto no existe.
 
 ### DELETE `/api/v1/reports/{report_id}`
 

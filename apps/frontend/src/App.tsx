@@ -1,6 +1,13 @@
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { api, describeApiError, DOCS_URL } from "./api";
+import {
+  api,
+  auditFiltersToQuery,
+  describeApiError,
+  DOCS_URL,
+  reportFiltersToQuery,
+  taskFiltersToQuery,
+} from "./api";
 import { AiStatusBadge } from "./components/AiStatusBadge";
 import { AuditView } from "./components/AuditView";
 import { ChatPanel } from "./components/ChatPanel";
@@ -14,11 +21,14 @@ import type {
   AIStatus,
   Analysis,
   AuditEvent,
+  AuditFilterValues,
   CreateProjectPayload,
   FileVersion,
   Project,
   Report,
+  ReportFilterValues,
   StoredFile,
+  TaskFilterValues,
   TaskListItem,
   UpdateProjectPayload,
 } from "./types";
@@ -28,6 +38,37 @@ const TAB_IDS: TabId[] = ["workspace", "reports", "audit", "assistant"];
 const ACTIVE_ANALYSIS_STATUSES = new Set(["pending", "running", "cancelling"]);
 const ANALYSIS_POLL_MS = 400;
 const ANALYSIS_POLL_TIMEOUT_MS = 180_000;
+
+const DEFAULT_TASK_FILTERS: TaskFilterValues = {
+  status: "",
+  created_from: "",
+  created_to: "",
+};
+const DEFAULT_REPORT_FILTERS: ReportFilterValues = {
+  q: "",
+  created_from: "",
+  created_to: "",
+};
+const DEFAULT_AUDIT_FILTERS: AuditFilterValues = {
+  action: "",
+  created_from: "",
+  created_to: "",
+};
+
+function matchesProjectFilters(
+  project: Project,
+  query: string,
+  status: "" | "active" | "archived",
+): boolean {
+  if (status !== "" && project.status !== status) {
+    return false;
+  }
+  const needle = query.trim().toLowerCase();
+  if (!needle) {
+    return true;
+  }
+  return `${project.name} ${project.description}`.toLowerCase().includes(needle);
+}
 
 function isActiveAnalysis(status: string): boolean {
   return ACTIVE_ANALYSIS_STATUSES.has(status);
@@ -45,7 +86,10 @@ interface AppNotice {
 
 export function App() {
   const [projects, setProjects] = useState<Project[]>([]);
+  const [projectsTotal, setProjectsTotal] = useState(0);
   const [projectsLoading, setProjectsLoading] = useState(true);
+  const [projectQuery, setProjectQuery] = useState("");
+  const [projectStatus, setProjectStatus] = useState<"" | "active" | "archived">("");
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
 
   const [files, setFiles] = useState<StoredFile[]>([]);
@@ -61,6 +105,13 @@ export function App() {
   const [auditLoading, setAuditLoading] = useState(false);
   const [activityLoading, setActivityLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState<"tasks" | "reports" | "audit" | null>(null);
+  const [taskFilters, setTaskFilters] = useState<TaskFilterValues>({ ...DEFAULT_TASK_FILTERS });
+  const [reportFilters, setReportFilters] = useState<ReportFilterValues>({
+    ...DEFAULT_REPORT_FILTERS,
+  });
+  const [auditFilters, setAuditFilters] = useState<AuditFilterValues>({
+    ...DEFAULT_AUDIT_FILTERS,
+  });
 
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
@@ -73,6 +124,15 @@ export function App() {
   const [notice, setNotice] = useState<AppNotice | null>(null);
   const [tab, setTab] = useState<TabId>("workspace");
   const analysisRunRef = useRef(0);
+  const taskFiltersRef = useRef<TaskFilterValues>({ ...DEFAULT_TASK_FILTERS });
+  const reportFiltersRef = useRef<ReportFilterValues>({ ...DEFAULT_REPORT_FILTERS });
+  const auditFiltersRef = useRef<AuditFilterValues>({ ...DEFAULT_AUDIT_FILTERS });
+  const tasksFilterRunRef = useRef(0);
+  const reportsFilterRunRef = useRef(0);
+  const auditsFilterRunRef = useRef(0);
+  const projectSearchTimer = useRef<number | null>(null);
+  const projectsRunRef = useRef(0);
+  const reportSearchTimer = useRef<number | null>(null);
 
   const selectedProject = useMemo(
     () => projects.find((project) => project.id === selectedProjectId) ?? null,
@@ -97,12 +157,50 @@ export function App() {
   useEffect(() => {
     return () => {
       analysisRunRef.current += 1;
+      if (projectSearchTimer.current !== null) {
+        window.clearTimeout(projectSearchTimer.current);
+      }
+      if (reportSearchTimer.current !== null) {
+        window.clearTimeout(reportSearchTimer.current);
+      }
     };
   }, []);
+
+  const loadProjects = useCallback(
+    async (query: string, status: "" | "active" | "archived") => {
+      const runId = ++projectsRunRef.current;
+      try {
+        const result = await api.listProjects(50, {
+          q: query,
+          status: status || undefined,
+        });
+        if (runId !== projectsRunRef.current) {
+          return;
+        }
+        setProjects(result.items);
+        setProjectsTotal(result.total);
+        setSelectedProjectId((current) =>
+          current && result.items.some((item) => item.id === current)
+            ? current
+            : (result.items[0]?.id ?? null),
+        );
+      } catch (error) {
+        if (runId === projectsRunRef.current) {
+          showError(error, "No se pudieron cargar los proyectos");
+        }
+      } finally {
+        if (runId === projectsRunRef.current) {
+          setProjectsLoading(false);
+        }
+      }
+    },
+    [showError],
+  );
 
   useEffect(() => {
     let active = true;
     const load = async () => {
+      const runId = ++projectsRunRef.current;
       const [statusResult, projectsResult] = await Promise.allSettled([
         api.aiStatus(),
         api.listProjects(),
@@ -116,12 +214,17 @@ export function App() {
         setAiStatusError(describeApiError(statusResult.reason));
       }
       if (projectsResult.status === "fulfilled") {
-        setProjects(projectsResult.value.items);
-        setSelectedProjectId((current) => current ?? projectsResult.value.items[0]?.id ?? null);
+        if (runId === projectsRunRef.current) {
+          setProjects(projectsResult.value.items);
+          setProjectsTotal(projectsResult.value.total);
+          setSelectedProjectId((current) => current ?? projectsResult.value.items[0]?.id ?? null);
+        }
       } else {
         showError(projectsResult.reason, "No se pudieron cargar los proyectos");
       }
-      setProjectsLoading(false);
+      if (runId === projectsRunRef.current) {
+        setProjectsLoading(false);
+      }
     };
     void load();
     return () => {
@@ -129,20 +232,60 @@ export function App() {
     };
   }, [showError]);
 
+  const changeProjectQuery = (value: string) => {
+    setProjectQuery(value);
+    if (projectSearchTimer.current !== null) {
+      window.clearTimeout(projectSearchTimer.current);
+      projectSearchTimer.current = null;
+    }
+    if (value.trim() === "") {
+      void loadProjects("", projectStatus);
+      return;
+    }
+    projectSearchTimer.current = window.setTimeout(() => {
+      void loadProjects(value, projectStatus);
+    }, 250);
+  };
+
+  const changeProjectStatus = (value: "" | "active" | "archived") => {
+    setProjectStatus(value);
+    if (projectSearchTimer.current !== null) {
+      window.clearTimeout(projectSearchTimer.current);
+      projectSearchTimer.current = null;
+    }
+    void loadProjects(projectQuery, value);
+  };
+
+  const clearProjectFilters = () => {
+    setProjectQuery("");
+    setProjectStatus("");
+    if (projectSearchTimer.current !== null) {
+      window.clearTimeout(projectSearchTimer.current);
+      projectSearchTimer.current = null;
+    }
+    void loadProjects("", "");
+  };
+
   const refreshActivity = useCallback(
     async (projectId: string) => {
       setActivityLoading(true);
+      const tasksRun = tasksFilterRunRef.current;
+      const reportsRun = reportsFilterRunRef.current;
       try {
         const [filesResult, tasksResult, reportsResult] = await Promise.all([
           api.listFiles(projectId),
-          api.listTasks(projectId),
-          api.listReports(projectId),
+          api.listTasks(projectId, 20, 0, taskFiltersToQuery(taskFiltersRef.current)),
+          api.listReports(projectId, 20, 0, reportFiltersToQuery(reportFiltersRef.current)),
         ]);
         setFiles(filesResult.items);
-        setTasks(tasksResult.items);
-        setTasksTotal(tasksResult.total);
-        setReports(reportsResult.items);
-        setReportsTotal(reportsResult.total);
+        if (tasksRun === tasksFilterRunRef.current) {
+          setTasks(tasksResult.items);
+          setTasksTotal(tasksResult.total);
+        }
+        if (reportsRun === reportsFilterRunRef.current) {
+          setReports(reportsResult.items);
+          setReportsTotal(reportsResult.total);
+        }
       } catch (error) {
         showError(error, "No se pudo cargar la actividad del proyecto");
       } finally {
@@ -158,7 +301,12 @@ export function App() {
     }
     setLoadingMore("tasks");
     try {
-      const page = await api.listTasks(selectedProjectId, 20, tasks.length);
+      const page = await api.listTasks(
+        selectedProjectId,
+        20,
+        tasks.length,
+        taskFiltersToQuery(taskFiltersRef.current),
+      );
       setTasks((current) => {
         const known = new Set(current.map((task) => task.task_id));
         return [...current, ...page.items.filter((task) => !known.has(task.task_id))];
@@ -177,7 +325,12 @@ export function App() {
     }
     setLoadingMore("reports");
     try {
-      const page = await api.listReports(selectedProjectId, 20, reports.length);
+      const page = await api.listReports(
+        selectedProjectId,
+        20,
+        reports.length,
+        reportFiltersToQuery(reportFiltersRef.current),
+      );
       setReports((current) => {
         const known = new Set(current.map((report) => report.id));
         return [...current, ...page.items.filter((report) => !known.has(report.id))];
@@ -192,15 +345,28 @@ export function App() {
 
   const refreshAudit = useCallback(
     async (projectId: string) => {
+      const runId = ++auditsFilterRunRef.current;
       setAuditLoading(true);
       try {
-        const page = await api.listAudit(projectId, 20, 0);
+        const page = await api.listAudit(
+          projectId,
+          20,
+          0,
+          auditFiltersToQuery(auditFiltersRef.current),
+        );
+        if (runId !== auditsFilterRunRef.current) {
+          return;
+        }
         setAuditEvents(page.items);
         setAuditTotal(page.total);
       } catch (error) {
-        showError(error, "No se pudo cargar la auditoria del proyecto");
+        if (runId === auditsFilterRunRef.current) {
+          showError(error, "No se pudo cargar la auditoria del proyecto");
+        }
       } finally {
-        setAuditLoading(false);
+        if (runId === auditsFilterRunRef.current) {
+          setAuditLoading(false);
+        }
       }
     },
     [showError],
@@ -212,7 +378,12 @@ export function App() {
     }
     setLoadingMore("audit");
     try {
-      const page = await api.listAudit(selectedProjectId, 20, auditEvents.length);
+      const page = await api.listAudit(
+        selectedProjectId,
+        20,
+        auditEvents.length,
+        auditFiltersToQuery(auditFiltersRef.current),
+      );
       setAuditEvents((current) => {
         const known = new Set(current.map((event) => event.id));
         return [...current, ...page.items.filter((event) => !known.has(event.id))];
@@ -225,6 +396,100 @@ export function App() {
     }
   }, [selectedProjectId, loadingMore, auditEvents.length, showError]);
 
+  const applyTaskFilters = useCallback(
+    async (next: TaskFilterValues) => {
+      taskFiltersRef.current = next;
+      setTaskFilters(next);
+      if (!selectedProjectId) {
+        return;
+      }
+      const runId = ++tasksFilterRunRef.current;
+      try {
+        const page = await api.listTasks(selectedProjectId, 20, 0, taskFiltersToQuery(next));
+        if (runId !== tasksFilterRunRef.current) {
+          return;
+        }
+        setTasks(page.items);
+        setTasksTotal(page.total);
+      } catch (error) {
+        if (runId === tasksFilterRunRef.current) {
+          showError(error, "No se pudo filtrar el historial de analisis");
+        }
+      }
+    },
+    [selectedProjectId, showError],
+  );
+
+  const applyReportFilters = useCallback(
+    async (next: ReportFilterValues) => {
+      reportFiltersRef.current = next;
+      setReportFilters(next);
+      if (!selectedProjectId) {
+        return;
+      }
+      const runId = ++reportsFilterRunRef.current;
+      try {
+        const page = await api.listReports(selectedProjectId, 20, 0, reportFiltersToQuery(next));
+        if (runId !== reportsFilterRunRef.current) {
+          return;
+        }
+        setReports(page.items);
+        setReportsTotal(page.total);
+      } catch (error) {
+        if (runId === reportsFilterRunRef.current) {
+          showError(error, "No se pudieron filtrar los reportes");
+        }
+      }
+    },
+    [selectedProjectId, showError],
+  );
+
+  const changeReportFilters = (next: ReportFilterValues) => {
+    const previous = reportFiltersRef.current;
+    reportFiltersRef.current = next;
+    setReportFilters(next);
+    if (reportSearchTimer.current !== null) {
+      window.clearTimeout(reportSearchTimer.current);
+      reportSearchTimer.current = null;
+    }
+    if (next.q !== previous.q && next.q.trim() !== "") {
+      reportSearchTimer.current = window.setTimeout(() => {
+        void applyReportFilters(next);
+      }, 250);
+      return;
+    }
+    void applyReportFilters(next);
+  };
+
+  const applyAuditFilters = useCallback(
+    async (next: AuditFilterValues) => {
+      auditFiltersRef.current = next;
+      setAuditFilters(next);
+      if (!selectedProjectId) {
+        return;
+      }
+      const runId = ++auditsFilterRunRef.current;
+      setAuditLoading(true);
+      try {
+        const page = await api.listAudit(selectedProjectId, 20, 0, auditFiltersToQuery(next));
+        if (runId !== auditsFilterRunRef.current) {
+          return;
+        }
+        setAuditEvents(page.items);
+        setAuditTotal(page.total);
+      } catch (error) {
+        if (runId === auditsFilterRunRef.current) {
+          showError(error, "No se pudo filtrar la auditoria");
+        }
+      } finally {
+        if (runId === auditsFilterRunRef.current) {
+          setAuditLoading(false);
+        }
+      }
+    },
+    [selectedProjectId, showError],
+  );
+
   // Al cambiar de proyecto se reinicia deliberadamente el estado de la vista
   // y se recarga la actividad desde la API.
   /* eslint-disable react-hooks/set-state-in-effect -- reinicio de estado al cambiar de proyecto */
@@ -232,6 +497,22 @@ export function App() {
     analysisRunRef.current += 1;
     setAnalysisLoading(false);
     setUploading(false);
+    tasksFilterRunRef.current += 1;
+    reportsFilterRunRef.current += 1;
+    auditsFilterRunRef.current += 1;
+    if (reportSearchTimer.current !== null) {
+      window.clearTimeout(reportSearchTimer.current);
+      reportSearchTimer.current = null;
+    }
+    const defaultTask = { ...DEFAULT_TASK_FILTERS };
+    taskFiltersRef.current = defaultTask;
+    setTaskFilters(defaultTask);
+    const defaultReport = { ...DEFAULT_REPORT_FILTERS };
+    reportFiltersRef.current = defaultReport;
+    setReportFilters(defaultReport);
+    const defaultAudit = { ...DEFAULT_AUDIT_FILTERS };
+    auditFiltersRef.current = defaultAudit;
+    setAuditFilters(defaultAudit);
     if (!selectedProjectId) {
       setFiles([]);
       setTasks([]);
@@ -305,7 +586,18 @@ export function App() {
 
   const createProject = async (payload: CreateProjectPayload) => {
     const project = await api.createProject(payload);
-    setProjects((current) => [project, ...current]);
+    if (!matchesProjectFilters(project, projectQuery, projectStatus)) {
+      if (projectSearchTimer.current !== null) {
+        window.clearTimeout(projectSearchTimer.current);
+        projectSearchTimer.current = null;
+      }
+      setProjectQuery("");
+      setProjectStatus("");
+      await loadProjects("", "");
+    } else {
+      setProjects((current) => [project, ...current.filter((item) => item.id !== project.id)]);
+      setProjectsTotal((total) => total + 1);
+    }
     setSelectedProjectId(project.id);
     setNotice({
       kind: "success",
@@ -320,7 +612,23 @@ export function App() {
   ): Promise<boolean> => {
     try {
       const updated = await api.updateProject(projectId, payload);
-      setProjects((current) => current.map((item) => (item.id === projectId ? updated : item)));
+      const currentProject = projects.find((item) => item.id === projectId) ?? null;
+      const visible = matchesProjectFilters(updated, projectQuery, projectStatus);
+      setProjects((current) =>
+        visible
+          ? current.map((item) => (item.id === projectId ? updated : item))
+          : current.filter((item) => item.id !== projectId),
+      );
+      if (currentProject && !visible) {
+        setProjectsTotal((total) => Math.max(0, total - 1));
+        if (selectedProjectId === projectId) {
+          const next = projects.find(
+            (item) =>
+              item.id !== projectId && matchesProjectFilters(item, projectQuery, projectStatus),
+          );
+          setSelectedProjectId(next?.id ?? null);
+        }
+      }
       setNotice({
         kind: "success",
         title: "Proyecto actualizado",
@@ -341,6 +649,7 @@ export function App() {
       await api.deleteProject(project.id);
       const remaining = projects.filter((item) => item.id !== project.id);
       setProjects(remaining);
+      setProjectsTotal((total) => Math.max(0, total - 1));
       if (selectedProjectId === project.id) {
         setSelectedProjectId(remaining[0]?.id ?? null);
       }
@@ -661,8 +970,14 @@ export function App() {
       <div className="app-body">
         <ProjectSidebar
           projects={projects}
+          total={projectsTotal}
           selectedId={selectedProjectId}
           loading={projectsLoading}
+          query={projectQuery}
+          status={projectStatus}
+          onQueryChange={changeProjectQuery}
+          onStatusChange={changeProjectStatus}
+          onClearFilters={clearProjectFilters}
           onSelect={selectProject}
           onCreate={createProject}
         />
@@ -744,6 +1059,7 @@ export function App() {
               <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
                 {tab === "workspace" ? (
                   <FileWorkspace
+                    key={selectedProjectId ?? "none"}
                     files={files}
                     selectedFileId={selectedFileId}
                     versions={fileVersions}
@@ -754,7 +1070,9 @@ export function App() {
                     tasks={tasks}
                     tasksTotal={tasksTotal}
                     loadingMoreTasks={loadingMore === "tasks"}
+                    taskFilters={taskFilters}
                     activeTaskId={activeTaskId}
+                    onTaskFiltersChange={(next) => void applyTaskFilters(next)}
                     onLoadMoreTasks={loadMoreTasks}
                     onUpload={uploadFile}
                     onUploadVersion={uploadFileVersion}
@@ -773,6 +1091,8 @@ export function App() {
                     reportsTotal={reportsTotal}
                     loading={activityLoading}
                     loadingMore={loadingMore === "reports"}
+                    filters={reportFilters}
+                    onFiltersChange={changeReportFilters}
                     onLoadMore={loadMoreReports}
                     onRefresh={() => void refreshReports()}
                     onDeleteReport={deleteReport}
@@ -785,6 +1105,8 @@ export function App() {
                     total={auditTotal}
                     loading={auditLoading}
                     loadingMore={loadingMore === "audit"}
+                    filters={auditFilters}
+                    onFiltersChange={(next) => void applyAuditFilters(next)}
                     onLoadMore={loadMoreAudit}
                     onRefresh={() =>
                       selectedProjectId ? void refreshAudit(selectedProjectId) : undefined

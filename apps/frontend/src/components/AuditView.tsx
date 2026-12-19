@@ -1,11 +1,42 @@
 import { formatDate, plural } from "../format";
-import type { AuditEvent } from "../types";
+import type { AuditEvent, AuditFilterValues } from "../types";
+
+const DEFAULT_AUDIT_FILTERS: AuditFilterValues = {
+  action: "",
+  created_from: "",
+  created_to: "",
+};
+
+const AUDIT_ACTIONS = [
+  "project.created",
+  "project.updated",
+  "project.deleted",
+  "file.uploaded",
+  "file.version_created",
+  "file.deleted",
+  "file.deduplicated",
+  "dxf.analysis_queued",
+  "dxf.analyzed",
+  "dxf.analysis_failed",
+  "report.generated",
+  "report.deleted",
+  "task.cancelled",
+  "task.cancel_requested",
+  "task.approved",
+  "task.interrupted",
+  "assistant.chat",
+  "assistant.chat_busy",
+  "assistant.chat_failed",
+  "retention.cleanup",
+];
 
 interface AuditViewProps {
   events: AuditEvent[];
   total: number;
   loading: boolean;
   loadingMore: boolean;
+  filters: AuditFilterValues;
+  onFiltersChange: (filters: AuditFilterValues) => void;
   onLoadMore: () => Promise<void>;
   onRefresh: () => void;
 }
@@ -33,9 +64,13 @@ export function AuditView({
   total,
   loading,
   loadingMore,
+  filters,
+  onFiltersChange,
   onLoadMore,
   onRefresh,
 }: AuditViewProps) {
+  const filtersActive =
+    filters.action !== "" || filters.created_from !== "" || filters.created_to !== "";
   return (
     <section className="card" aria-label="Auditoria del proyecto">
       <div className="panel-heading">
@@ -62,9 +97,58 @@ export function AuditView({
         </button>
       </div>
 
+      <div className="filters" role="search" aria-label="Filtros de auditoria">
+        <label className="field field--grow">
+          <span>Accion</span>
+          <select
+            value={filters.action}
+            onChange={(event) => onFiltersChange({ ...filters, action: event.target.value })}
+            aria-label="Accion de auditoria"
+          >
+            <option value="">Todas las acciones</option>
+            {AUDIT_ACTIONS.map((action) => (
+              <option key={action} value={action}>
+                {action}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Desde</span>
+          <input
+            type="date"
+            value={filters.created_from}
+            onChange={(event) => onFiltersChange({ ...filters, created_from: event.target.value })}
+            aria-label="Auditoria desde"
+          />
+        </label>
+        <label className="field">
+          <span>Hasta</span>
+          <input
+            type="date"
+            value={filters.created_to}
+            onChange={(event) => onFiltersChange({ ...filters, created_to: event.target.value })}
+            aria-label="Auditoria hasta"
+          />
+        </label>
+        {filtersActive ? (
+          <button
+            type="button"
+            className="button button--ghost button--small filter-clear"
+            onClick={() => onFiltersChange({ ...DEFAULT_AUDIT_FILTERS })}
+          >
+            Limpiar filtros
+          </button>
+        ) : null}
+      </div>
+
       {events.length === 0 ? (
         <div className="empty">
-          <p className="muted">Aun no hay eventos de auditoria para este proyecto.</p>
+          <p className="muted">
+            {filtersActive
+              ? "No hay eventos que coincidan con los filtros."
+              : "Aun no hay eventos de auditoria para este proyecto."}
+          </p>
         </div>
       ) : (
         <ul className="audit-list">

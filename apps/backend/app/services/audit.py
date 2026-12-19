@@ -1,5 +1,6 @@
 """Registro y consulta de eventos de auditoria."""
 
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -7,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.entities import AuditEvent
+from app.services.filters import created_range
 
 
 def record_audit_event(
@@ -38,6 +40,8 @@ def list_project_audit(
     *,
     action: str | None = None,
     entity_type: str | None = None,
+    created_from: date | None = None,
+    created_to: date | None = None,
     limit: int,
     offset: int,
 ) -> tuple[list[AuditEvent], int]:
@@ -50,6 +54,11 @@ def list_project_audit(
         filters.append(AuditEvent.action == action)
     if entity_type:
         filters.append(AuditEvent.entity_type == entity_type)
+    start, end = created_range(created_from, created_to)
+    if start is not None:
+        filters.append(AuditEvent.created_at >= start)
+    if end is not None:
+        filters.append(AuditEvent.created_at < end)
     total = db.scalar(select(func.count()).select_from(AuditEvent).where(*filters)) or 0
     statement = (
         select(AuditEvent)

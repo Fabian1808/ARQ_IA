@@ -1,6 +1,7 @@
 """Endpoints de reportes generados y descarga de archivos."""
 
 import uuid
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Response, status
@@ -42,8 +43,19 @@ def list_project_reports_endpoint(
     db: DbSession,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
+    q: Annotated[str | None, Query(max_length=150)] = None,
+    created_from: Annotated[date | None, Query()] = None,
+    created_to: Annotated[date | None, Query()] = None,
 ) -> ReportListResponse:
-    reports, total = list_project_reports(db, project_id, limit=limit, offset=offset)
+    reports, total = list_project_reports(
+        db,
+        project_id,
+        limit=limit,
+        offset=offset,
+        q=q,
+        created_from=created_from,
+        created_to=created_to,
+    )
     return ReportListResponse(
         items=[report_to_read(report) for report in reports],
         total=total,

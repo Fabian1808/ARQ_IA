@@ -2,6 +2,7 @@ import type {
   AIStatus,
   Analysis,
   AuditEvent,
+  AuditFilterValues,
   ChatHistory,
   ChatPayload,
   ChatReply,
@@ -10,9 +11,13 @@ import type {
   GeometryPreview,
   Paginated,
   Project,
+  ProjectListFilters,
   Report,
+  ReportFilterValues,
   StoredFile,
+  TaskFilterValues,
   TaskListItem,
+  TaskListFilters,
   UpdateProjectPayload,
 } from "./types";
 
@@ -96,6 +101,58 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
+function appendParams(path: string, params: Array<[string, string | undefined]>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of params) {
+    if (value !== undefined && value !== "") {
+      search.append(key, value);
+    }
+  }
+  const query = search.toString();
+  return query ? `${path}?${query}` : path;
+}
+
+const TASK_STATUS_FILTERS: Record<TaskFilterValues["status"], string[] | undefined> = {
+  "": undefined,
+  active: ["pending", "running", "cancelling"],
+  completed: ["completed"],
+  completed_with_warnings: ["completed_with_warnings"],
+  failed: ["failed"],
+  cancelled: ["cancelled"],
+};
+
+export function taskFiltersToQuery(filters: TaskFilterValues): TaskListFilters {
+  return {
+    statuses: TASK_STATUS_FILTERS[filters.status],
+    created_from: filters.created_from || undefined,
+    created_to: filters.created_to || undefined,
+  };
+}
+
+export function reportFiltersToQuery(filters: ReportFilterValues): {
+  q?: string;
+  created_from?: string;
+  created_to?: string;
+} {
+  return {
+    q: filters.q.trim() || undefined,
+    created_from: filters.created_from || undefined,
+    created_to: filters.created_to || undefined,
+  };
+}
+
+export function auditFiltersToQuery(filters: AuditFilterValues): {
+  action?: string;
+  created_from?: string;
+  created_to?: string;
+} {
+  return {
+    action: filters.action || undefined,
+    created_from: filters.created_from || undefined,
+    created_to: filters.created_to || undefined,
+  };
+}
+
 export function reportDownloadUrl(reportId: string, format: string): string {
   return `${API_BASE}/reports/${encodeURIComponent(reportId)}/download?format=${encodeURIComponent(
     format,
@@ -113,8 +170,15 @@ export function describeApiError(error: unknown): string {
 }
 
 export const api = {
-  listProjects(limit = 50): Promise<Paginated<Project>> {
-    return request(`/projects?limit=${limit}&offset=0`);
+  listProjects(limit = 50, filters: ProjectListFilters = {}): Promise<Paginated<Project>> {
+    return request(
+      appendParams("/projects", [
+        ["limit", String(limit)],
+        ["offset", "0"],
+        ["q", filters.q?.trim()],
+        ["status", filters.status],
+      ]),
+    );
   },
 
   getProject(projectId: string): Promise<Project> {
@@ -147,8 +211,10 @@ export const api = {
     return request(`/reports/${encodeURIComponent(reportId)}`, { method: "DELETE" });
   },
 
-  listFiles(projectId: string): Promise<Paginated<StoredFile>> {
-    return request(`/projects/${encodeURIComponent(projectId)}/files`);
+  listFiles(projectId: string, q = ""): Promise<Paginated<StoredFile>> {
+    return request(
+      appendParams(`/projects/${encodeURIComponent(projectId)}/files`, [["q", q.trim()]]),
+    );
   },
 
   uploadFile(projectId: string, file: File): Promise<StoredFile> {
@@ -195,21 +261,55 @@ export const api = {
     });
   },
 
-  listTasks(projectId: string, limit = 20, offset = 0): Promise<Paginated<TaskListItem>> {
+  listTasks(
+    projectId: string,
+    limit = 20,
+    offset = 0,
+    filters: TaskListFilters = {},
+  ): Promise<Paginated<TaskListItem>> {
+    const params: Array<[string, string | undefined]> = [
+      ["limit", String(limit)],
+      ["offset", String(offset)],
+    ];
+    for (const status of filters.statuses ?? []) {
+      params.push(["status", status]);
+    }
+    params.push(["created_from", filters.created_from]);
+    params.push(["created_to", filters.created_to]);
+    return request(appendParams(`/projects/${encodeURIComponent(projectId)}/tasks`, params));
+  },
+
+  listReports(
+    projectId: string,
+    limit = 20,
+    offset = 0,
+    filters: { q?: string; created_from?: string; created_to?: string } = {},
+  ): Promise<Paginated<Report>> {
     return request(
-      `/projects/${encodeURIComponent(projectId)}/tasks?limit=${limit}&offset=${offset}`,
+      appendParams(`/projects/${encodeURIComponent(projectId)}/reports`, [
+        ["limit", String(limit)],
+        ["offset", String(offset)],
+        ["q", filters.q?.trim()],
+        ["created_from", filters.created_from],
+        ["created_to", filters.created_to],
+      ]),
     );
   },
 
-  listReports(projectId: string, limit = 20, offset = 0): Promise<Paginated<Report>> {
+  listAudit(
+    projectId: string,
+    limit = 20,
+    offset = 0,
+    filters: { action?: string; created_from?: string; created_to?: string } = {},
+  ): Promise<Paginated<AuditEvent>> {
     return request(
-      `/projects/${encodeURIComponent(projectId)}/reports?limit=${limit}&offset=${offset}`,
-    );
-  },
-
-  listAudit(projectId: string, limit = 20, offset = 0): Promise<Paginated<AuditEvent>> {
-    return request(
-      `/projects/${encodeURIComponent(projectId)}/audit?limit=${limit}&offset=${offset}`,
+      appendParams(`/projects/${encodeURIComponent(projectId)}/audit`, [
+        ["limit", String(limit)],
+        ["offset", String(offset)],
+        ["action", filters.action],
+        ["created_from", filters.created_from],
+        ["created_to", filters.created_to],
+      ]),
     );
   },
 

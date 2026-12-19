@@ -22,6 +22,7 @@ from app.core.errors import (
 from app.models.entities import FileVersion, StoredFile, Task, utcnow
 from app.schemas.file import FileRead, FileVersionRead
 from app.services.audit import record_audit_event
+from app.services.filters import clean_search
 from app.services.projects import get_project
 from app.services.storage import ProjectStorage
 from app.services.validation import (
@@ -495,18 +496,19 @@ def get_file(db: Session, file_id: UUID) -> StoredFile:
     return record
 
 
-def list_project_files(db: Session, project_id: UUID) -> tuple[list[StoredFile], int]:
+def list_project_files(
+    db: Session, project_id: UUID, *, q: str | None = None
+) -> tuple[list[StoredFile], int]:
     get_project(db, project_id)
-    total = (
-        db.scalar(
-            select(func.count()).select_from(StoredFile).where(StoredFile.project_id == project_id)
-        )
-        or 0
-    )
+    filters = [StoredFile.project_id == project_id]
+    search = clean_search(q)
+    if search:
+        filters.append(StoredFile.filename.icontains(search, autoescape=True))
+    total = db.scalar(select(func.count()).select_from(StoredFile).where(*filters)) or 0
     items = list(
         db.scalars(
             select(StoredFile)
-            .where(StoredFile.project_id == project_id)
+            .where(*filters)
             .order_by(StoredFile.created_at.desc(), StoredFile.id)
         )
     )

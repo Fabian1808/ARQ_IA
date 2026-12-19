@@ -1,7 +1,8 @@
 """Endpoints de proyectos y carga de archivos."""
 
 import uuid
-from typing import Annotated
+from datetime import date
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Query, Response, UploadFile, status
 
@@ -40,8 +41,20 @@ def list_projects_endpoint(
     db: DbSession,
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    status_filter: Annotated[Literal["active", "archived"] | None, Query(alias="status")] = None,
+    created_from: Annotated[date | None, Query()] = None,
+    created_to: Annotated[date | None, Query()] = None,
 ) -> ProjectListResponse:
-    items, total = list_projects(db, limit=limit, offset=offset)
+    items, total = list_projects(
+        db,
+        limit=limit,
+        offset=offset,
+        q=q,
+        status=status_filter,
+        created_from=created_from,
+        created_to=created_to,
+    )
     return ProjectListResponse(
         items=[ProjectRead.model_validate(item) for item in items],
         total=total,
@@ -76,6 +89,8 @@ def list_project_audit_endpoint(
     db: DbSession,
     action: Annotated[str | None, Query(max_length=100)] = None,
     entity_type: Annotated[str | None, Query(max_length=50)] = None,
+    created_from: Annotated[date | None, Query()] = None,
+    created_to: Annotated[date | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> AuditListResponse:
@@ -84,6 +99,8 @@ def list_project_audit_endpoint(
         project_id,
         action=action,
         entity_type=entity_type,
+        created_from=created_from,
+        created_to=created_to,
         limit=limit,
         offset=offset,
     )
@@ -112,6 +129,10 @@ def upload_file_endpoint(
 
 
 @router.get("/{project_id}/files", response_model=FileListResponse)
-def list_project_files_endpoint(project_id: uuid.UUID, db: DbSession) -> FileListResponse:
-    items, total = list_project_files(db, project_id)
+def list_project_files_endpoint(
+    project_id: uuid.UUID,
+    db: DbSession,
+    q: Annotated[str | None, Query(max_length=150)] = None,
+) -> FileListResponse:
+    items, total = list_project_files(db, project_id, q=q)
     return FileListResponse(items=[to_file_read(item) for item in items], total=total)

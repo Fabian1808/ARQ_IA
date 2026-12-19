@@ -3,14 +3,16 @@
 import logging
 import shutil
 import uuid
+from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, InvalidInputError, NotFoundError
 from app.models.entities import Project, Task, utcnow
 from app.schemas.project import ProjectCreate, ProjectUpdate
 from app.services.audit import record_audit_event
+from app.services.filters import clean_search, created_range
 from app.services.storage import ProjectStorage
 
 logger = logging.getLogger(__name__)
@@ -165,10 +167,37 @@ def get_project(db: Session, project_id: uuid.UUID) -> Project:
     return project
 
 
-def list_projects(db: Session, *, limit: int, offset: int) -> tuple[list[Project], int]:
-    total = db.scalar(select(func.count()).select_from(Project)) or 0
+def list_projects(
+    db: Session,
+    *,
+    limit: int,
+    offset: int,
+    q: str | None = None,
+    status: str | None = None,
+    created_from: date | None = None,
+    created_to: date | None = None,
+) -> tuple[list[Project], int]:
+    """Lista proyectos con busqueda por nombre/descripcion y filtros opcionales."""
+    filters = []
+    search = clean_search(q)
+    if search:
+        filters.append(
+            or_(
+                Project.name.icontains(search, autoescape=True),
+                Project.description.icontains(search, autoescape=True),
+            )
+        )
+    if status:
+        filters.append(Project.status == status)
+    start, end = created_range(created_from, created_to)
+    if start is not None:
+        filters.append(Project.created_at >= start)
+    if end is not None:
+        filters.append(Project.created_at < end)
+    total = db.scalar(select(func.count()).select_from(Project).where(*filters)) or 0
     statement = (
         select(Project)
+        .where(*filters)
         .order_by(Project.created_at.desc(), Project.id)
         .limit(limit)
         .offset(offset)

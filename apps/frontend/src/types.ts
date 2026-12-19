@@ -323,6 +323,35 @@ export interface UpdateProjectPayload {
   status?: "active" | "archived";
 }
 
+export interface ProjectListFilters {
+  q?: string;
+  status?: "active" | "archived";
+}
+
+export interface TaskListFilters {
+  statuses?: string[];
+  created_from?: string;
+  created_to?: string;
+}
+
+export interface TaskFilterValues {
+  status: "" | "active" | "completed" | "completed_with_warnings" | "failed" | "cancelled";
+  created_from: string;
+  created_to: string;
+}
+
+export interface ReportFilterValues {
+  q: string;
+  created_from: string;
+  created_to: string;
+}
+
+export interface AuditFilterValues {
+  action: string;
+  created_from: string;
+  created_to: string;
+}
+
 export interface AuditEvent {
   id: string;
   project_id: string | null;

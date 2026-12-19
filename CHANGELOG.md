@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y corregido (2026-12-19 - Búsqueda y filtros en listados)
+
+- **Proyectos:** `GET /api/v1/projects` acepta `q` (nombre/descripción, sin distinguir mayúsculas y con `%`/`_` literales), `status` (`active|archived`) y `created_from`/`created_to` (fechas inclusivas UTC); `total` refleja el resultado filtrado y un rango invertido responde `422 invalid_input`.
+- **Archivos, tareas, reportes y auditoría:** `GET /projects/{id}/files` acepta `q` por nombre; `GET /projects/{id}/tasks` acepta `status` repetible (validado con `Literal`) y fechas; `GET /projects/{id}/reports` acepta `q` por título y fechas; `GET /projects/{id}/audit` suma fechas a `action`/`entity_type`. Sin parámetros, los contratos actuales no cambian.
+- **Utilidades comunes:** `app/services/filters.py` concentra `clean_search` (trim; vacío = sin filtro) y `created_range` (`[inicio, fin)` UTC con validación de rango).
+- **Interfaz:** búsqueda de proyectos con debounce, filtro de estado, contador filtrado y "Limpiar filtros"; búsqueda local de archivos; filtros de análisis (estado/fechas), reportes (título/fechas) y auditoría (acción/fechas); `api.ts` serializa los parámetros opcionales y los listados paginados conservan filtros al cargar más; los filtros de actividad se reinician al cambiar de proyecto y se descartan respuestas obsoletas. Cada vista distingue lista vacía de sin coincidencias.
+- **Pruebas:** 5 pruebas backend nuevas en `test_search_filters.py` (145 aprobadas + 2 opt-in omitidas), 2 pruebas Vitest nuevas (27 en total) y E2E ampliado con filtros y 8 escaneos axe; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
+- **Documentación:** ADR-0018 y actualización de `API.md`, `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md`, `README.md`, `AGENTS.md`, auditoría y `CHANGELOG.md`.
+
 ### Añadido y corregido (2026-12-19 - Andamiaje, empaquetado, multiplataforma y politica de seguridad)
 
 - **Andamiaje (P2-1):** `agents/README.md`, `integrations/README.md` y `tests/{acceptance,integration,regression}/README.md` documentan uso previsto, fase y caracter no funcional de las carpetas reservadas.

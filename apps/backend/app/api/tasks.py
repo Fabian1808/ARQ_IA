@@ -1,7 +1,8 @@
 """Endpoints de consulta y aprobacion de tareas."""
 
 import uuid
-from typing import Annotated
+from datetime import date
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 
@@ -11,6 +12,18 @@ from app.schemas.geometry import GeometryPreview
 from app.services.analysis import cancel_task, task_response
 from app.services.geometry_preview import build_geometry_preview
 from app.services.tasks import approve_task, get_task, list_project_tasks
+
+TaskStatus = Literal[
+    "pending",
+    "running",
+    "cancelling",
+    "completed",
+    "completed_with_warnings",
+    "failed",
+    "cancelled",
+    "pending_approval",
+    "approved",
+]
 
 router = APIRouter(tags=["tasks"])
 
@@ -48,6 +61,17 @@ def list_project_tasks_endpoint(
     db: DbSession,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
+    status: Annotated[list[TaskStatus] | None, Query()] = None,
+    created_from: Annotated[date | None, Query()] = None,
+    created_to: Annotated[date | None, Query()] = None,
 ) -> TaskListResponse:
-    items, total = list_project_tasks(db, project_id, limit=limit, offset=offset)
+    items, total = list_project_tasks(
+        db,
+        project_id,
+        limit=limit,
+        offset=offset,
+        statuses=status,
+        created_from=created_from,
+        created_to=created_to,
+    )
     return TaskListResponse(items=items, total=total, limit=limit, offset=offset)

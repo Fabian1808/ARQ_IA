@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from datetime import date
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -11,6 +12,7 @@ from app.core.errors import NotFoundError, PathSecurityError
 from app.models.entities import Report, Task
 from app.schemas.report import ReportRead
 from app.services.audit import record_audit_event
+from app.services.filters import clean_search, created_range
 from app.services.projects import get_project
 from app.services.storage import ProjectStorage
 
@@ -25,17 +27,30 @@ def get_report(db: Session, report_id: uuid.UUID) -> Report:
 
 
 def list_project_reports(
-    db: Session, project_id: uuid.UUID, *, limit: int, offset: int
+    db: Session,
+    project_id: uuid.UUID,
+    *,
+    limit: int,
+    offset: int,
+    q: str | None = None,
+    created_from: date | None = None,
+    created_to: date | None = None,
 ) -> tuple[list[Report], int]:
     """Devuelve los reportes del proyecto, del mas reciente al mas antiguo."""
     get_project(db, project_id)
-    total = (
-        db.scalar(select(func.count()).select_from(Report).where(Report.project_id == project_id))
-        or 0
-    )
+    filters = [Report.project_id == project_id]
+    search = clean_search(q)
+    if search:
+        filters.append(Report.title.icontains(search, autoescape=True))
+    start, end = created_range(created_from, created_to)
+    if start is not None:
+        filters.append(Report.created_at >= start)
+    if end is not None:
+        filters.append(Report.created_at < end)
+    total = db.scalar(select(func.count()).select_from(Report).where(*filters)) or 0
     statement = (
         select(Report)
-        .where(Report.project_id == project_id)
+        .where(*filters)
         .order_by(Report.created_at.desc(), Report.id)
         .limit(limit)
         .offset(offset)

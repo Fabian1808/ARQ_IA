@@ -6,7 +6,7 @@ export interface MockResponse {
   statusText?: string;
 }
 
-export type MockHandler = (init?: RequestInit) => MockResponse | Promise<MockResponse>;
+export type MockHandler = (init?: RequestInit, url?: URL) => MockResponse | Promise<MockResponse>;
 
 export interface FetchCall {
   method: string;
@@ -43,7 +43,7 @@ export function installFetchMock(handlers: Record<string, MockHandler>) {
     if (!handler) {
       throw new Error(`Peticion sin mock: ${method} ${path}`);
     }
-    const result = await handler(init);
+    const result = await handler(init, url);
     const status = result.status ?? 200;
     return {
       ok: status >= 200 && status < 300,

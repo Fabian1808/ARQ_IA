@@ -101,7 +101,7 @@ Prioridad: **P0** = riesgo alto o bloquea uso sostenido; **P1** = importante par
 | P2-8 | Scripts Windows-first | Sin equivalentes bash | Portar la automatizacion a Python multiplataforma o documentar macOS/Linux (cerrado 2026-12-19 con `docs/development/CROSS_PLATFORM.md`) |
 | P2-9 | Ruido de fin de linea/BOM en Windows | Sin `.editorconfig`/`.gitattributes`; fixtures DXF sensibles a EOL | Normalizar texto y marcar `*.dxf -text` para no alterar hashes (cerrado: `.editorconfig` y `.gitattributes` vigentes) |
 | P2-10 | Sin error boundary en React | Un error de render deja pantalla en blanco | Error boundary con mensaje accionable y boton de recarga (cerrado 2026-12-16, ADR-0006) |
-| P2-11 | Sin busqueda/filtros | Listas crecen sin criterio | Busqueda por nombre, filtro por estado/fecha |
+| P2-11 | Sin busqueda/filtros | Listas crecen sin criterio | Busqueda por nombre, filtro por estado/fecha (cerrado 2026-12-19, ADR-0018) |
 | P2-12 | Auditoria no visible | `audit_events` se guarda, pero no hay consulta ni UI | Endpoint de auditoria por proyecto (solo lectura) (cerrado 2026-12-17, ADR-0015) |
 | P2-13 | Sin pruebas de carga | No se midio DXF grandes ni concurrencia | Benchmark con 10k/100k entidades y tiempos objetivo (cerrado 2026-12-17, ADR-0016) |
 

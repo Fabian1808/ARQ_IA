@@ -46,6 +46,7 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | [`docs/decisions/0015-consulta-auditoria-proyecto.md`](decisions/0015-consulta-auditoria-proyecto.md) | Consulta de auditoria por proyecto |
 | [`docs/decisions/0016-benchmark-rendimiento.md`](decisions/0016-benchmark-rendimiento.md) | Benchmark sintetico de DXF y geometria |
 | [`docs/decisions/0017-versionado-archivos.md`](decisions/0017-versionado-archivos.md) | Versionado de archivos con historial y comparacion de hashes |
+| [`docs/decisions/0018-busqueda-y-filtros.md`](decisions/0018-busqueda-y-filtros.md) | Busqueda y filtros en listados de proyectos, archivos, tareas, reportes y auditoria |
 
 ### API y datos
 

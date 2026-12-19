@@ -1,8 +1,8 @@
-# ARQ-AI - Interfaz web (Dia 10 + refuerzo 2026-12-16 + analisis asincrono 2026-12-17)
+# ARQ-AI - Interfaz web (Dia 10 + refuerzo 2026-12-16 + analisis asincrono 2026-12-17 + filtros 2026-12-19)
 
-**Version:** 0.5 · **Fecha:** 2026-12-17\
+**Version:** 0.6 · **Fecha:** 2026-12-19\
 **Stack:** React 19 + TypeScript 5.9 + Vite 8\
-**Pruebas:** Vitest 5 + jsdom + Testing Library (25 pruebas) y Playwright E2E (1 flujo)\
+**Pruebas:** Vitest 5 + jsdom + Testing Library (27 pruebas) y Playwright E2E (1 flujo)\
 **Calidad:** ESLint 10 + Prettier 3 y presupuesto de bundle en el build\
 **Accesibilidad:** `@axe-core/playwright` (WCAG 2.1 A/AA) en el flujo E2E
 
@@ -66,7 +66,7 @@ npm run lint       # ESLint (flat config, TS, React Hooks/Refresh)
 npm run format     # Prettier --write
 npm run format:check  # verifica formato sin modificar
 npm run typecheck  # tsc --noEmit
-npm test           # Vitest, 25 pruebas
+npm test           # Vitest, 27 pruebas
 npm run build      # typecheck + build en dist/ + presupuesto de bundle
 npm run bundle:check  # valida dist/assets contra el presupuesto gzip
 npm run preview    # vista previa del build
@@ -77,11 +77,11 @@ npm run test:e2e   # build + Playwright (requiere Chrome o Chromium)
 
 - **ESLint 10 (flat config):** `eslint.config.js` aplica `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks` (incluida la regla `set-state-in-effect`, con una excepcion documentada en el reinicio de proyecto de `App.tsx`) y `eslint-plugin-react-refresh`. `npm run lint` no admite errores.
 - **Prettier 3:** `.prettierrc.json` fija `printWidth: 100`, punto y coma, comillas dobles y coma final. `npm run format:check` se ejecuta en CI y en `scripts/check.ps1`.
-- **Presupuesto de bundle:** `scripts/check-bundle.mjs` se ejecuta al final de `npm run build`; falla si el total gzip de `dist/assets` supera **150 kB en JavaScript** o **30 kB en CSS**. El build actual ronda 78 kB JS y 4 kB CSS gzip, dejando margen para crecer sin descuidar el peso.
+- **Presupuesto de bundle:** `scripts/check-bundle.mjs` se ejecuta al final de `npm run build`; falla si el total gzip de `dist/assets` supera **150 kB en JavaScript** o **30 kB en CSS**. El build actual ronda 84 kB JS y 4 kB CSS gzip, dejando margen para crecer sin descuidar el peso.
 
 ### Pruebas E2E
 
-`npm run test:e2e` compila la interfaz y ejecuta `apps/frontend/e2e/flow.spec.ts` contra un backend aislado (`scripts/e2e_server.py`) que usa SQLite y almacenamiento temporales, aplica migraciones Alembic y deshabilita la IA. El flujo crea un proyecto, carga `fx01_rect_closed_m.dxf`, espera el analisis asincrono, comprueba 20 m² / 18 m sin advertencias, descarga el XLSX, carga una nueva version (FX-03) y comprueba la comparacion de hashes, recarga y recupera la actividad y el resultado. Tambien valida el visor geometrico 2D (SVG con contornos visibles y alternancia de capas). Ademas ejecuta axe (WCAG 2.1 A/AA) en inicio, workspace con analisis, workspace con versiones, Reportes y Asistente, y valida la navegacion por teclado del `tablist` con flechas, Home y End.
+`npm run test:e2e` compila la interfaz y ejecuta `apps/frontend/e2e/flow.spec.ts` contra un backend aislado (`scripts/e2e_server.py`) que usa SQLite y almacenamiento temporales, aplica migraciones Alembic y deshabilita la IA. El flujo crea un proyecto, carga `fx01_rect_closed_m.dxf`, espera el analisis asincrono, comprueba 20 m² / 18 m sin advertencias, descarga el XLSX, carga una nueva version (FX-03) y comprueba la comparacion de hashes, recarga y recupera la actividad y el resultado. Tambien valida el visor geometrico 2D (SVG con contornos visibles y alternancia de capas). Ademas ejecuta axe (WCAG 2.1 A/AA) en inicio, workspace con analisis, workspace con versiones, Reportes, Auditoria, Asistente, reportes filtrados sin resultados y auditoria con filtros (8 escaneos), y valida la navegacion por teclado del `tablist` con flechas, Home y End. Tambien ejercita la busqueda de proyectos, la busqueda de archivos, los filtros de analisis, reportes y auditoria contra el backend real y el boton "Limpiar filtros".
 
 - En local se puede usar el Chrome instalado con `$env:ARQAI_E2E_CHANNEL="chrome"`; si no, Playwright usa su Chromium (`npx playwright install chromium`).
 - El puerto por defecto es `8010` (`ARQAI_E2E_PORT` lo cambia) y Python se busca en `.venv` o en `ARQAI_PYTHON`.
@@ -117,6 +117,7 @@ FastAPI monta `apps/frontend/dist` en `/app/` y redirige `/` a `/app/`. El build
 5. **Auditoria:** pestana con los eventos del proyecto (`GET /projects/{id}/audit`), paginacion incremental ("Cargar mas eventos"), actualizacion manual y resumen de detalles; es de solo lectura.
 6. **Asistente:** contexto automatico (ultimo analisis), tarea o reporte; opcion de desactivar el contexto; conversacion con `conversation_id`; restauracion del historial por proyecto desde el backend y boton "Nueva conversacion"; respuesta con proveedor, modelo, duracion, tokens y detalle del contexto enviado. Si Ollama no esta disponible o el semaforo de concurrencia devuelve `ai_busy`, se muestra un aviso accionable y el error 503 del backend.
 7. **Resiliencia:** `ErrorBoundary` envuelve la aplicacion; ante un error de render muestra un mensaje, permite recargar y copiar un diagnostico (fecha, URL, navegador, error y pila) sin dejar la pantalla en blanco.
+8. **Busqueda y filtros:** el sidebar filtra proyectos por texto (debounce de 250 ms) y estado (`active`/`archived`), con contador filtrado y "Limpiar filtros". El workspace filtra archivos por nombre en cliente y el historial de analisis por estado (`active`, `completed`, `completed_with_warnings`, `failed`, `cancelled`) y rango de fechas. Reportes filtra por titulo y fechas; Auditoria por accion y fechas. Los listados paginados consultan al backend con `q`, `status`, `created_from` y `created_to`, conservan los filtros al cargar mas paginas y distinguen "sin datos" de "sin coincidencias". Al cambiar de proyecto se reinician los filtros de actividad y se descartan respuestas obsoletas (ver ADR-0018).
 
 ## 6. Privacidad y limites
 
@@ -143,6 +144,7 @@ Cobertura funcional:
 - Creacion de proyecto y seleccion posterior.
 - Edicion y archivado del proyecto, y eliminacion de proyecto, archivo y reporte con confirmacion.
 - Auditoria del proyecto: carga de eventos, resumen de detalles y paginacion con "Cargar mas eventos".
+- Busqueda y filtros: proyectos por texto/estado con contador y limpieza; archivos por nombre con estado vacio especifico; analisis, reportes y auditoria envian `q`, `status` repetible, fechas y `action` al backend, muestran el mensaje de sin coincidencias y limpian filtros.
 - Carga de un DXF simulado, analisis automatico, visualizacion de 20 m²/18 m, advertencia y enlace XLSX; pestana de reportes con enlace CSV.
 - Historial de versiones del archivo seleccionado y carga de una nueva version con refresco del listado de archivos y del historial.
 - Analisis asincrono: la UI recibe `202` `pending`, consulta `GET /tasks/{id}` hasta `completed` y muestra la etapa; tambien cubre cancelacion con `POST /tasks/{id}/cancel` y aviso "Analisis cancelado".
@@ -168,7 +170,7 @@ La API de proyectos devuelve tareas y reportes con `limit`/`offset`. La interfaz
 - Etiquetas asociadas en formularios, `aria-label` en cargas y chat, `role="tablist"`/`tab` con `aria-selected`, `aria-controls` y navegacion por flechas/Home/End; avisos con `role="alert"` o `status`.
 - Navegacion por teclado en formularios y botones; mensajes de error textuales ademas del color.
 - Foco visible global con `:focus-visible` (anillo `--accent` y variante clara sobre la cabecera oscura).
-- Auditoria automatizada de accesibilidad con `@axe-core/playwright` dentro del flujo E2E: escanea inicio, workspace con analisis, pestana Reportes y pestana Asistente con las etiquetas WCAG 2.1 A/AA y exige cero violaciones. El primer escaneo detecto y corrigio contraste insuficiente del texto de advertencia (`--warning` paso de `#9a6a09` a `#7f5600`).
+- Auditoria automatizada de accesibilidad con `@axe-core/playwright` dentro del flujo E2E: escanea inicio, workspace con analisis, workspace con versiones, pestanas Reportes, Auditoria y Asistente, y estados filtrados de Reportes y Auditoria con las etiquetas WCAG 2.1 A/AA y exige cero violaciones. El primer escaneo detecto y corrigio contraste insuficiente del texto de advertencia (`--warning` paso de `#9a6a09` a `#7f5600`). Los controles de filtro usan `label` asociado, `aria-label`, `role="search"` en los grupos y texto visible; los mensajes de vacio no dependen solo del color.
 - El mismo E2E comprueba la navegacion del `tablist` con flechas, Home y End, y que el foco acompana a la pestana activa.
 - Diseno responsive: panel lateral en escritorio y columna unica en pantallas menores.
 - Textos en espanol y montos/unidades con formato local.

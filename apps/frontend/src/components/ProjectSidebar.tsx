@@ -7,16 +7,28 @@ import { Notice } from "./Notice";
 
 interface ProjectSidebarProps {
   projects: Project[];
+  total: number;
   selectedId: string | null;
   loading: boolean;
+  query: string;
+  status: "" | "active" | "archived";
+  onQueryChange: (value: string) => void;
+  onStatusChange: (value: "" | "active" | "archived") => void;
+  onClearFilters: () => void;
   onSelect: (projectId: string) => void;
   onCreate: (payload: CreateProjectPayload) => Promise<void>;
 }
 
 export function ProjectSidebar({
   projects,
+  total,
   selectedId,
   loading,
+  query,
+  status,
+  onQueryChange,
+  onStatusChange,
+  onClearFilters,
   onSelect,
   onCreate,
 }: ProjectSidebarProps) {
@@ -56,12 +68,18 @@ export function ProjectSidebar({
     }
   };
 
+  const filtersActive = query.trim() !== "" || status !== "";
+
   return (
     <aside className="sidebar" aria-label="Proyectos">
       <div className="sidebar__heading">
         <div>
           <h2>Proyectos</h2>
-          <p className="muted">{projects.length} en este equipo</p>
+          <p className="muted">
+            {filtersActive
+              ? `${total} ${total === 1 ? "coincidencia" : "coincidencias"}`
+              : `${total} en este equipo`}
+          </p>
         </div>
         <button
           type="button"
@@ -114,12 +132,56 @@ export function ProjectSidebar({
         </form>
       ) : null}
 
+      <div className="sidebar__filters">
+        <label className="field">
+          <span>Buscar</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+            maxLength={100}
+            placeholder="Nombre o descripcion"
+            aria-label="Buscar proyectos"
+          />
+        </label>
+        <label className="field">
+          <span>Estado</span>
+          <select
+            value={status}
+            onChange={(event) => onStatusChange(event.target.value as "" | "active" | "archived")}
+            aria-label="Estado del proyecto"
+          >
+            <option value="">Todos los estados</option>
+            <option value="active">Activos</option>
+            <option value="archived">Archivados</option>
+          </select>
+        </label>
+        {filtersActive ? (
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            onClick={onClearFilters}
+          >
+            Limpiar filtros
+          </button>
+        ) : null}
+      </div>
+
       {loading ? <p className="muted">Cargando proyectos…</p> : null}
 
       {!loading && projects.length === 0 && !formOpen ? (
         <div className="empty empty--compact">
-          <p>No hay proyectos todavia.</p>
-          <p className="muted">Cree uno para cargar y analizar un DXF.</p>
+          {filtersActive ? (
+            <>
+              <p>No hay proyectos que coincidan con el filtro.</p>
+              <p className="muted">Pruebe con otro texto o estado.</p>
+            </>
+          ) : (
+            <>
+              <p>No hay proyectos todavia.</p>
+              <p className="muted">Cree uno para cargar y analizar un DXF.</p>
+            </>
+          )}
         </div>
       ) : null}
 

@@ -1,6 +1,8 @@
 """Consultas y aprobacion de tareas."""
 
 import uuid
+from collections.abc import Sequence
+from datetime import date
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -9,6 +11,7 @@ from app.core.errors import ConflictError, NotFoundError
 from app.models.entities import Task, TaskRun, utcnow
 from app.schemas.analysis import SummaryInfo, TaskListItem, TaskResponse
 from app.services.audit import record_audit_event
+from app.services.filters import created_range
 from app.services.projects import get_project
 
 
@@ -20,17 +23,29 @@ def get_task(db: Session, task_id: uuid.UUID) -> Task:
 
 
 def list_project_tasks(
-    db: Session, project_id: uuid.UUID, *, limit: int, offset: int
+    db: Session,
+    project_id: uuid.UUID,
+    *,
+    limit: int,
+    offset: int,
+    statuses: Sequence[str] | None = None,
+    created_from: date | None = None,
+    created_to: date | None = None,
 ) -> tuple[list[TaskListItem], int]:
     """Devuelve las tareas del proyecto, de la mas reciente a la mas antigua."""
     get_project(db, project_id)
-    total = (
-        db.scalar(select(func.count()).select_from(Task).where(Task.project_id == project_id))
-        or 0
-    )
+    filters = [Task.project_id == project_id]
+    if statuses:
+        filters.append(Task.status.in_(statuses))
+    start, end = created_range(created_from, created_to)
+    if start is not None:
+        filters.append(Task.created_at >= start)
+    if end is not None:
+        filters.append(Task.created_at < end)
+    total = db.scalar(select(func.count()).select_from(Task).where(*filters)) or 0
     statement = (
         select(Task)
-        .where(Task.project_id == project_id)
+        .where(*filters)
         .order_by(Task.created_at.desc(), Task.id)
         .limit(limit)
         .offset(offset)

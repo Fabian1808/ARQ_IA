@@ -1,13 +1,21 @@
 import { reportDownloadUrl } from "../api";
 import { formatDate, plural, shortHash } from "../format";
-import type { Report } from "../types";
+import type { Report, ReportFilterValues } from "../types";
 import { useState } from "react";
+
+const DEFAULT_REPORT_FILTERS: ReportFilterValues = {
+  q: "",
+  created_from: "",
+  created_to: "",
+};
 
 interface ReportsViewProps {
   reports: Report[];
   reportsTotal: number;
   loading: boolean;
   loadingMore: boolean;
+  filters: ReportFilterValues;
+  onFiltersChange: (filters: ReportFilterValues) => void;
   onLoadMore: () => Promise<void>;
   onRefresh: () => void;
   onDeleteReport: (report: Report) => Promise<boolean>;
@@ -18,11 +26,15 @@ export function ReportsView({
   reportsTotal,
   loading,
   loadingMore,
+  filters,
+  onFiltersChange,
   onLoadMore,
   onRefresh,
   onDeleteReport,
 }: ReportsViewProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const filtersActive =
+    filters.q.trim() !== "" || filters.created_from !== "" || filters.created_to !== "";
 
   const handleDelete = async (report: Report) => {
     const confirmed = window.confirm(
@@ -66,9 +78,54 @@ export function ReportsView({
         </button>
       </div>
 
+      <div className="filters" role="search" aria-label="Filtros de reportes">
+        <label className="field field--grow">
+          <span>Buscar</span>
+          <input
+            type="search"
+            value={filters.q}
+            onChange={(event) => onFiltersChange({ ...filters, q: event.target.value })}
+            maxLength={150}
+            placeholder="Titulo del reporte"
+            aria-label="Buscar reportes"
+          />
+        </label>
+        <label className="field">
+          <span>Desde</span>
+          <input
+            type="date"
+            value={filters.created_from}
+            onChange={(event) => onFiltersChange({ ...filters, created_from: event.target.value })}
+            aria-label="Reportes desde"
+          />
+        </label>
+        <label className="field">
+          <span>Hasta</span>
+          <input
+            type="date"
+            value={filters.created_to}
+            onChange={(event) => onFiltersChange({ ...filters, created_to: event.target.value })}
+            aria-label="Reportes hasta"
+          />
+        </label>
+        {filtersActive ? (
+          <button
+            type="button"
+            className="button button--ghost button--small filter-clear"
+            onClick={() => onFiltersChange({ ...DEFAULT_REPORT_FILTERS })}
+          >
+            Limpiar filtros
+          </button>
+        ) : null}
+      </div>
+
       {reports.length === 0 ? (
         <div className="empty">
-          <p className="muted">Aun no hay reportes. Analice un archivo DXF para generarlos.</p>
+          <p className="muted">
+            {filtersActive
+              ? "No hay reportes que coincidan con los filtros."
+              : "Aun no hay reportes. Analice un archivo DXF para generarlos."}
+          </p>
         </div>
       ) : (
         <ul className="report-list">

@@ -1,4 +1,4 @@
-import { type ChangeEvent, useRef, useState } from "react";
+import { type ChangeEvent, useMemo, useRef, useState } from "react";
 
 import {
   formatBytes,
@@ -9,8 +9,14 @@ import {
   shortHash,
   statusLabel,
 } from "../format";
-import type { Analysis, FileVersion, StoredFile, TaskListItem } from "../types";
+import type { Analysis, FileVersion, StoredFile, TaskFilterValues, TaskListItem } from "../types";
 import { AnalysisView } from "./AnalysisView";
+
+const DEFAULT_TASK_FILTERS: TaskFilterValues = {
+  status: "",
+  created_from: "",
+  created_to: "",
+};
 
 function isActiveAnalysis(status: string): boolean {
   return status === "pending" || status === "running" || status === "cancelling";
@@ -40,7 +46,9 @@ interface FileWorkspaceProps {
   tasks: TaskListItem[];
   tasksTotal: number;
   loadingMoreTasks: boolean;
+  taskFilters: TaskFilterValues;
   activeTaskId: string | null;
+  onTaskFiltersChange: (filters: TaskFilterValues) => void;
   onLoadMoreTasks: () => Promise<void>;
   onUpload: (file: File) => Promise<void>;
   onUploadVersion: (fileId: string, file: File) => Promise<boolean>;
@@ -63,7 +71,9 @@ export function FileWorkspace({
   tasks,
   tasksTotal,
   loadingMoreTasks,
+  taskFilters,
   activeTaskId,
+  onTaskFiltersChange,
   onLoadMoreTasks,
   onUpload,
   onUploadVersion,
@@ -80,7 +90,18 @@ export function FileWorkspace({
   const [uploadingVersion, setUploadingVersion] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [fileSearch, setFileSearch] = useState("");
   const selectedFile = files.find((file) => file.id === selectedFileId) ?? null;
+  const filteredFiles = useMemo(() => {
+    const needle = fileSearch.trim().toLowerCase();
+    if (!needle) {
+      return files;
+    }
+    return files.filter((file) => file.filename.toLowerCase().includes(needle));
+  }, [files, fileSearch]);
+  const fileSearchActive = fileSearch.trim() !== "";
+  const taskFiltersActive =
+    taskFilters.status !== "" || taskFilters.created_from !== "" || taskFilters.created_to !== "";
 
   const handleDeleteFile = async (file: StoredFile) => {
     const confirmed = window.confirm(
@@ -167,15 +188,48 @@ export function FileWorkspace({
       <div className="workspace__grid">
         <section className="card" aria-label="Archivos del proyecto">
           <div className="panel-heading">
-            <h3>Archivos ({files.length})</h3>
+            <h3>
+              Archivos{" "}
+              {fileSearchActive ? (
+                <span className="muted">
+                  ({filteredFiles.length} de {files.length})
+                </span>
+              ) : (
+                `(${files.length})`
+              )}
+            </h3>
+          </div>
+          <div className="filters">
+            <label className="field field--grow">
+              <span>Buscar archivo</span>
+              <input
+                type="search"
+                value={fileSearch}
+                onChange={(event) => setFileSearch(event.target.value)}
+                maxLength={150}
+                placeholder="Nombre del archivo"
+                aria-label="Buscar archivos"
+              />
+            </label>
           </div>
           {files.length === 0 ? (
             <div className="empty empty--compact">
               <p className="muted">Aun no hay archivos en este proyecto.</p>
             </div>
+          ) : filteredFiles.length === 0 ? (
+            <div className="empty empty--compact">
+              <p className="muted">No hay archivos que coincidan con la busqueda.</p>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => setFileSearch("")}
+              >
+                Limpiar busqueda
+              </button>
+            </div>
           ) : (
             <ul className="file-list">
-              {files.map((file) => (
+              {filteredFiles.map((file) => (
                 <li key={file.id}>
                   <button
                     type="button"
@@ -230,9 +284,66 @@ export function FileWorkspace({
               ) : null}
             </h3>
           </div>
+          <div className="filters" role="search" aria-label="Filtros del historial de analisis">
+            <label className="field">
+              <span>Estado</span>
+              <select
+                value={taskFilters.status}
+                onChange={(event) =>
+                  onTaskFiltersChange({
+                    ...taskFilters,
+                    status: event.target.value as TaskFilterValues["status"],
+                  })
+                }
+                aria-label="Estado del analisis"
+              >
+                <option value="">Todos los estados</option>
+                <option value="active">En curso</option>
+                <option value="completed">Completados</option>
+                <option value="completed_with_warnings">Con advertencias</option>
+                <option value="failed">Con errores</option>
+                <option value="cancelled">Cancelados</option>
+              </select>
+            </label>
+            <label className="field">
+              <span>Desde</span>
+              <input
+                type="date"
+                value={taskFilters.created_from}
+                onChange={(event) =>
+                  onTaskFiltersChange({ ...taskFilters, created_from: event.target.value })
+                }
+                aria-label="Analisis desde"
+              />
+            </label>
+            <label className="field">
+              <span>Hasta</span>
+              <input
+                type="date"
+                value={taskFilters.created_to}
+                onChange={(event) =>
+                  onTaskFiltersChange({ ...taskFilters, created_to: event.target.value })
+                }
+                aria-label="Analisis hasta"
+              />
+            </label>
+            {taskFiltersActive ? (
+              <button
+                type="button"
+                className="button button--ghost button--small filter-clear"
+                onClick={() => onTaskFiltersChange({ ...DEFAULT_TASK_FILTERS })}
+              >
+                Limpiar filtros
+              </button>
+            ) : null}
+          </div>
           {tasks.length === 0 ? (
             <div className="empty empty--compact">
-              <p className="muted">Los analisis ejecutados apareceran aqui.</p>
+              <p className="muted">
+                {taskFiltersActive
+                  ? "No hay analisis que coincidan con los filtros."
+                  : "Los analisis ejecutados apareceran aqui."}
+              </p>
             </div>
           ) : (
             <ul className="task-list">

@@ -589,12 +589,18 @@ describe("App", () => {
     await screen.findAllByText("Vivienda unifamiliar");
     await user.click(screen.getByRole("tab", { name: "Auditoria" }));
 
-    expect(await screen.findByText("project.created")).toBeInTheDocument();
-    expect(screen.getByText("file.uploaded")).toBeInTheDocument();
+    expect(
+      await screen.findByText("project.created", { selector: "code.audit-item__action" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("file.uploaded", { selector: "code.audit-item__action" }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/name: Vivienda unifamiliar/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Cargar mas eventos (2 de 3 eventos)" }));
-    expect(await screen.findByText("dxf.analyzed")).toBeInTheDocument();
+    expect(
+      await screen.findByText("dxf.analyzed", { selector: "code.audit-item__action" }),
+    ).toBeInTheDocument();
     expect(calls.some((call) => call.path === "/projects/p1/audit?limit=20&offset=2")).toBe(true);
   });
 
@@ -774,5 +780,186 @@ describe("App", () => {
     expect(calls.some((call) => call.method === "GET" && call.path === "/files/f1/versions")).toBe(
       true,
     );
+  });
+
+  it("filtra proyectos por texto y estado y limpia los filtros", async () => {
+    const user = userEvent.setup();
+    const active = makeProject();
+    const archived = makeProject({
+      id: "p2",
+      name: "Centro comercial",
+      description: "Encargo archivado",
+      status: "archived",
+    });
+    const { calls } = installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": (_init, url) => {
+        const q = (url?.searchParams.get("q") ?? "").toLowerCase();
+        const status = url?.searchParams.get("status") ?? "";
+        const items = [active, archived].filter((project) => {
+          const matchesStatus = !status || project.status === status;
+          const matchesQuery =
+            !q || `${project.name} ${project.description}`.toLowerCase().includes(q);
+          return matchesStatus && matchesQuery;
+        });
+        return { body: { items, total: items.length, limit: 50, offset: 0 } };
+      },
+      ...projectHandlers("p1"),
+      ...projectHandlers("p2"),
+    });
+
+    render(<App />);
+    await screen.findAllByText("Vivienda unifamiliar");
+
+    await user.selectOptions(screen.getByLabelText("Estado del proyecto"), "archived");
+    expect(await screen.findByText("1 coincidencia")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Centro comercial" })).toBeInTheDocument();
+    expect(calls.some((call) => call.path === "/projects?limit=50&offset=0&status=archived")).toBe(
+      true,
+    );
+
+    await user.type(screen.getByLabelText("Buscar proyectos"), "norte");
+    await waitFor(() => {
+      expect(
+        calls.some((call) => call.path === "/projects?limit=50&offset=0&q=norte&status=archived"),
+      ).toBe(true);
+    });
+    expect(
+      await screen.findByText("No hay proyectos que coincidan con el filtro."),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.path === "/projects?limit=50&offset=0")).toBe(true);
+    });
+    expect(
+      await screen.findByRole("heading", { name: "Vivienda unifamiliar" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Buscar proyectos")).toHaveValue("");
+    expect(screen.getByLabelText("Estado del proyecto")).toHaveValue("");
+  });
+
+  it("filtra archivos, analisis, reportes y auditoria con controles accesibles", async () => {
+    const user = userEvent.setup();
+    const baseFile = makeFile();
+    const otherFile = makeFile({ id: "f2", filename: "planta_alta.dxf" });
+    const task = makeTask();
+    const report = makeReport();
+    const auditEvent = {
+      id: "e1",
+      project_id: "p1",
+      actor: "local_user",
+      action: "project.created",
+      entity_type: "project",
+      entity_id: "p1",
+      details: { name: "Vivienda unifamiliar" },
+      created_at: "2026-12-15T10:00:00Z",
+    };
+    const emptyPage = { items: [], total: 0, limit: 20, offset: 0 };
+    const { calls } = installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [makeProject()], total: 1, limit: 50, offset: 0 },
+      }),
+      "GET /projects/p1/files": () => ({
+        body: { items: [baseFile, otherFile], total: 2 },
+      }),
+      "GET /projects/p1/tasks": (_init, url) => {
+        const params = url?.searchParams;
+        if (params?.has("status") || params?.has("created_from") || params?.has("created_to")) {
+          return { body: emptyPage };
+        }
+        return { body: { items: [task], total: 1, limit: 20, offset: 0 } };
+      },
+      "GET /projects/p1/reports": (_init, url) => {
+        const params = url?.searchParams;
+        if (params?.has("q") || params?.has("created_from") || params?.has("created_to")) {
+          return { body: emptyPage };
+        }
+        return { body: { items: [report], total: 1, limit: 20, offset: 0 } };
+      },
+      "GET /projects/p1/audit": (_init, url) => {
+        const params = url?.searchParams;
+        if (params?.has("action") || params?.has("created_from") || params?.has("created_to")) {
+          return { body: emptyPage };
+        }
+        return { body: { items: [auditEvent], total: 1, limit: 20, offset: 0 } };
+      },
+    });
+
+    render(<App />);
+    await screen.findByText(baseFile.filename);
+
+    await user.type(screen.getByLabelText("Buscar archivos"), "planta");
+    await waitFor(() => expect(screen.queryByText(baseFile.filename)).not.toBeInTheDocument());
+    expect(screen.getByText(otherFile.filename)).toBeInTheDocument();
+    expect(screen.getByText("(1 de 2)")).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText("Buscar archivos"));
+    await user.type(screen.getByLabelText("Buscar archivos"), "inexistente");
+    expect(
+      await screen.findByText("No hay archivos que coincidan con la busqueda."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Limpiar busqueda" }));
+    expect(await screen.findByText(baseFile.filename)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Estado del analisis"), "failed");
+    fireEvent.change(screen.getByLabelText("Analisis desde"), { target: { value: "2026-01-01" } });
+    fireEvent.change(screen.getByLabelText("Analisis hasta"), { target: { value: "2026-01-31" } });
+    expect(
+      await screen.findByText("No hay analisis que coincidan con los filtros."),
+    ).toBeInTheDocument();
+    expect(
+      calls.some(
+        (call) =>
+          call.path ===
+          "/projects/p1/tasks?limit=20&offset=0&status=failed&created_from=2026-01-01&created_to=2026-01-31",
+      ),
+    ).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+    expect(await screen.findByText("Completado")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /Reportes/ }));
+    await screen.findByText(report.title);
+    await user.type(screen.getByLabelText("Buscar reportes"), "final");
+    await waitFor(() => {
+      expect(
+        calls.some((call) => call.path === "/projects/p1/reports?limit=20&offset=0&q=final"),
+      ).toBe(true);
+    });
+    fireEvent.change(screen.getByLabelText("Reportes desde"), { target: { value: "2026-02-01" } });
+    fireEvent.change(screen.getByLabelText("Reportes hasta"), { target: { value: "2026-02-28" } });
+    expect(
+      await screen.findByText("No hay reportes que coincidan con los filtros."),
+    ).toBeInTheDocument();
+    expect(
+      calls.some(
+        (call) =>
+          call.path ===
+          "/projects/p1/reports?limit=20&offset=0&q=final&created_from=2026-02-01&created_to=2026-02-28",
+      ),
+    ).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+    expect(await screen.findByText(report.title)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Auditoria" }));
+    expect(
+      await screen.findByText("project.created", { selector: "code.audit-item__action" }),
+    ).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Accion de auditoria"), "project.created");
+    fireEvent.change(screen.getByLabelText("Auditoria desde"), {
+      target: { value: "2026-04-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Auditoria hasta"), { target: { value: "2026-04-30" } });
+    expect(
+      await screen.findByText("No hay eventos que coincidan con los filtros."),
+    ).toBeInTheDocument();
+    expect(
+      calls.some(
+        (call) =>
+          call.path ===
+          "/projects/p1/audit?limit=20&offset=0&action=project.created&created_from=2026-04-01&created_to=2026-04-30",
+      ),
+    ).toBe(true);
   });
 });

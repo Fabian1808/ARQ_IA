@@ -27,6 +27,12 @@ test("crea proyecto, analiza FX-01, descarga reporte y conserva actividad", asyn
 
   await expect(page.getByRole("heading", { name: projectName })).toBeVisible();
 
+  const sidebar = page.getByRole("complementary", { name: "Proyectos" });
+  await sidebar.getByLabel("Buscar proyectos").fill(projectName);
+  await expect(sidebar.getByText("1 coincidencia")).toBeVisible();
+  await sidebar.getByRole("button", { name: "Limpiar filtros" }).click();
+  await expect(sidebar.getByLabel("Buscar proyectos")).toHaveValue("");
+
   await page.getByLabel("Archivo DXF", { exact: true }).setInputFiles(FIXTURE);
 
   await expect(page.getByRole("heading", { name: "Resultado del analisis" })).toBeVisible({
@@ -73,6 +79,19 @@ test("crea proyecto, analiza FX-01, descarga reporte y conserva actividad", asyn
   await expect(page.getByRole("heading", { name: "Resultado del analisis" })).toBeVisible();
   await expect(page.getByText("20 m²").first()).toBeVisible();
 
+  // Busqueda y filtros del workspace.
+  const fileSearch = page.getByLabel("Buscar archivos");
+  await fileSearch.fill("fx03");
+  await expect(page.getByRole("button", { name: /^fx03_arc_bulge_m\.dxf/ })).toBeVisible();
+  await fileSearch.fill("inexistente");
+  await expect(page.getByText("No hay archivos que coincidan con la busqueda.")).toBeVisible();
+  await page.getByRole("button", { name: "Limpiar busqueda" }).click();
+  await expect(page.getByRole("button", { name: /^fx03_arc_bulge_m\.dxf/ })).toBeVisible();
+  await page.getByLabel("Estado del analisis").selectOption("failed");
+  await expect(page.getByText("No hay analisis que coincidan con los filtros.")).toBeVisible();
+  await page.getByRole("button", { name: "Limpiar filtros" }).click();
+  await expect(page.getByRole("button", { name: /Completado/ }).first()).toBeVisible();
+
   // Navegacion por teclado del tablist: flechas, Home y End.
   const workspaceTab = page.getByRole("tab", { name: "Archivos y analisis" });
   await workspaceTab.focus();
@@ -98,4 +117,28 @@ test("crea proyecto, analiza FX-01, descarga reporte y conserva actividad", asyn
   await page.keyboard.press("Home");
   await expect(workspaceTab).toHaveAttribute("aria-selected", "true");
   await expect(workspaceTab).toBeFocused();
+
+  // Filtros de reportes y auditoria contra el backend.
+  await page.getByRole("tab", { name: /Reportes/ }).click();
+  await page.getByLabel("Reportes desde").fill("2020-01-01");
+  await expect(page.locator(".report-card").first()).toBeVisible();
+  await page.getByLabel("Buscar reportes").fill("inexistente");
+  await expect(page.getByText("No hay reportes que coincidan con los filtros.")).toBeVisible();
+  await expectNoAxeViolations(page, "reportes filtrados sin resultados");
+  await page.getByRole("button", { name: "Limpiar filtros" }).click();
+  await expect(page.locator(".report-card").first()).toBeVisible();
+
+  await page.getByRole("tab", { name: "Auditoria" }).click();
+  await page.getByLabel("Auditoria desde").fill("2020-01-01");
+  await page.getByLabel("Accion de auditoria").selectOption("dxf.analyzed");
+  await expect(
+    page.locator("code.audit-item__action", { hasText: "dxf.analyzed" }).first(),
+  ).toBeVisible();
+  await page.getByLabel("Accion de auditoria").selectOption("assistant.chat");
+  await expect(page.getByText("No hay eventos que coincidan con los filtros.")).toBeVisible();
+  await page.getByRole("button", { name: "Limpiar filtros" }).click();
+  await expect(
+    page.locator("code.audit-item__action", { hasText: "project.created" }).first(),
+  ).toBeVisible();
+  await expectNoAxeViolations(page, "auditoria con filtros");
 });
