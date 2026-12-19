@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y corregido (2026-12-19 - Andamiaje, empaquetado, multiplataforma y politica de seguridad)
+
+- **Andamiaje (P2-1):** `agents/README.md`, `integrations/README.md` y `tests/{acceptance,integration,regression}/README.md` documentan uso previsto, fase y caracter no funcional de las carpetas reservadas.
+- **Empaquetado (P2-2):** `pyproject.toml` explica el modelo de workspace (`packages = []`, `pythonpath`, `uvicorn --app-dir`) y cuando se declararan paquetes reales.
+- **Multiplataforma (P2-8):** `docs/development/CROSS_PLATFORM.md` con comandos para macOS/Linux, verificacion, Playwright y scripts Python multiplataforma; enlaces en `README.md`, `CONTRIBUTING.md` e `INDEX.md`.
+- **Seguridad (P2-3 parcial):** `SECURITY.md` con alcance, versiones cubiertas, reporte privado por GitHub Security Advisories, controles actuales y divulgacion responsable; la eleccion de `LICENSE` queda pendiente.
+- **Auditoria:** se marcan P2-1, P2-2, P2-8, P2-9 y P2-10 como cerrados y P2-3 como parcial.
+- **Pruebas:** sin cambios de codigo; se reejecuta la verificacion completa. 140 pruebas backend aprobadas (+2 opt-in omitidas), 25 Vitest y 1 E2E con 5 escaneos axe.
+
 ### Añadido y corregido (2026-12-19 - Versionado de archivos con historial y hashes)
 
 - **Nueva version (P2-5):** `POST /api/v1/files/{file_id}/versions` agrega una revision DXF sin sobrescribir las anteriores. La version 1 conserva `originals/<id>.dxf` y `working/<id>.dxf`; las versiones `n >= 2` usan `.v<n>.dxf`. Actualiza metadatos del archivo y manifiesto (`previous_sha256`, `version_created_at`), audita `file.version_created` y rechaza con `409` hash identico o tareas activas, `415`/`422` extension no permitida o distinta y DXF invalido, y `404` archivo inexistente. Los temporales y copias parciales se limpian ante fallos.

@@ -91,16 +91,16 @@ Prioridad: **P0** = riesgo alto o bloquea uso sostenido; **P1** = importante par
 
 | ID | Hallazgo | Recomendacion |
 | --- | --- | --- |
-| P2-1 | Carpetas de andamiaje (`agents/`, `integrations/`, `tests/acceptance`, `tests/integration`, `tests/regression`) solo con `.gitkeep` | README breve por carpeta o eliminar hasta su fase; nunca presentarlas como funcionalidad |
-| P2-2 | Empaquetado ambiguo | `pyproject.toml` declara `packages = []`; se ejecuta por `pythonpath` | Documentar el modelo de workspace o empaquetar los paquetes reales |
-| P2-3 | Sin licencia ni politica de seguridad | Definir `LICENSE` segun el objetivo (academico/privado) y `SECURITY.md` con reporte de vulnerabilidades |
+| P2-1 | Carpetas de andamiaje (`agents/`, `integrations/`, `tests/acceptance`, `tests/integration`, `tests/regression`) solo con `.gitkeep` | README breve por carpeta o eliminar hasta su fase; nunca presentarlas como funcionalidad (cerrado 2026-12-19) |
+| P2-2 | Empaquetado ambiguo | `pyproject.toml` declara `packages = []`; se ejecuta por `pythonpath` | Documentar el modelo de workspace o empaquetar los paquetes reales (cerrado 2026-12-19; documentado en `pyproject.toml` y `CONTRIBUTING.md`) |
+| P2-3 | Sin licencia ni politica de seguridad | Definir `LICENSE` segun el objetivo (academico/privado) y `SECURITY.md` con reporte de vulnerabilidades (`SECURITY.md` agregado 2026-12-19; `LICENSE` pendiente de decision del propietario) |
 | P2-4 | CRUD incompleto | Faltan editar/archivar/eliminar proyecto, archivo y reporte; hoy el demo acumula datos | Editar/archivar/eliminar proyecto, archivo y reporte (cerrado 2026-12-17, ADR-0014) |
 | P2-5 | Sin versionado de archivos en la practica | El campo `version` existe, pero no hay flujo de reemplazo/revision | Definir nueva version con historial y comparacion de hashes (cerrado 2026-12-19, ADR-0017) |
 | P2-6 | Sin visor geometrico | El usuario no puede ver el contorno ni verificar visualmente | Visor 2D (SVG/Canvas) en fase 2, solo lectura, con capas y handles (cerrado 2026-12-17, ADR-0013) |
 | P2-7 | Sin i18n | Textos en espanol hardcodeados | Mantener espanol; extraer textos solo si se internacionaliza |
-| P2-8 | Scripts Windows-first | Sin equivalentes bash | Portar la automatizacion a Python multiplataforma o documentar macOS/Linux |
-| P2-9 | Ruido de fin de linea/BOM en Windows | Sin `.editorconfig`/`.gitattributes`; fixtures DXF sensibles a EOL | Normalizar texto y marcar `*.dxf -text` para no alterar hashes |
-| P2-10 | Sin error boundary en React | Un error de render deja pantalla en blanco | Error boundary con mensaje accionable y boton de recarga |
+| P2-8 | Scripts Windows-first | Sin equivalentes bash | Portar la automatizacion a Python multiplataforma o documentar macOS/Linux (cerrado 2026-12-19 con `docs/development/CROSS_PLATFORM.md`) |
+| P2-9 | Ruido de fin de linea/BOM en Windows | Sin `.editorconfig`/`.gitattributes`; fixtures DXF sensibles a EOL | Normalizar texto y marcar `*.dxf -text` para no alterar hashes (cerrado: `.editorconfig` y `.gitattributes` vigentes) |
+| P2-10 | Sin error boundary en React | Un error de render deja pantalla en blanco | Error boundary con mensaje accionable y boton de recarga (cerrado 2026-12-16, ADR-0006) |
 | P2-11 | Sin busqueda/filtros | Listas crecen sin criterio | Busqueda por nombre, filtro por estado/fecha |
 | P2-12 | Auditoria no visible | `audit_events` se guarda, pero no hay consulta ni UI | Endpoint de auditoria por proyecto (solo lectura) (cerrado 2026-12-17, ADR-0015) |
 | P2-13 | Sin pruebas de carga | No se midio DXF grandes ni concurrencia | Benchmark con 10k/100k entidades y tiempos objetivo (cerrado 2026-12-17, ADR-0016) |

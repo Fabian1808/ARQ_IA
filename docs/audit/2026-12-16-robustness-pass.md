@@ -182,3 +182,13 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 - **Interfaz:** `FileWorkspace.tsx` muestra el historial del archivo seleccionado (version actual/anterior, fecha, tamano, SHA-256, autor y comparacion de hashes) y permite cargar una nueva version con refresco de archivos, tareas y versiones.
 - **Verificacion:** 140 pruebas backend aprobadas (+2 opt-in omitidas: Ollama y PostgreSQL), 25 Vitest y 1 E2E Playwright con 5 escaneos axe; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
 - **Documentacion:** ADR-0017 y actualizacion de `API.md`, `DATA_MODEL.md`, `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md`, `README.md`, `AGENTS.md` y `CHANGELOG.md`.
+
+## 17. Actualizacion 2026-12-19 - Andamiaje, empaquetado, multiplataforma y seguridad (P2-1, P2-2, P2-8, P2-3 parcial)
+
+- **Andamiaje (P2-1):** `agents/README.md`, `integrations/README.md` y `tests/{acceptance,integration,regression}/README.md` explican el uso previsto, la fase y que no son funcionalidad implementada.
+- **Empaquetado (P2-2):** `pyproject.toml` documenta el modelo de workspace (`packages = []`, ejecucion por `pythonpath`, `uvicorn --app-dir`) y las condiciones para empaquetar en el futuro; `CONTRIBUTING.md` mantiene la guia de ejecucion.
+- **Multiplataforma (P2-8):** `docs/development/CROSS_PLATFORM.md` reune los comandos equivalentes en macOS/Linux, aclara que los envoltorios PowerShell son solo para Windows y lista los scripts Python multiplataforma.
+- **Seguridad (P2-3 parcial):** `SECURITY.md` define alcance, versiones cubiertas, reporte privado por GitHub Security Advisories y controles actuales. La eleccion de `LICENSE` (academico/privado) queda pendiente de decision del propietario.
+- **P2-9 y P2-10:** se documenta el cierre de la normalizacion EOL/BOM (`.editorconfig`/`.gitattributes`) y del `ErrorBoundary` (ADR-0006) en la auditoria.
+- **Verificacion:** cambios de documentacion y andamiaje; `pytest` (140 aprobadas + 2 opt-in omitidas), `ruff`, `mypy`, Vitest (25), build y E2E sin cambios funcionales.
+- **Documentacion:** `README.md`, `CONTRIBUTING.md`, `tests/README.md`, `docs/INDEX.md`, auditoria y `CHANGELOG.md`.

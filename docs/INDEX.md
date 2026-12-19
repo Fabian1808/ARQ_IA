@@ -64,6 +64,8 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | [`docs/development/BACKUP.md`](development/BACKUP.md) | Respaldo y restauracion verificable de `data/`, limites y pruebas |
 | [`docs/development/RETENTION.md`](development/RETENTION.md) | Retencion, limpieza con confirmacion y deduplicacion por hash |
 | [`docs/development/BENCHMARKS.md`](development/BENCHMARKS.md) | Benchmark sintetico de DXF/geometria y tiempos objetivo |
+| [`docs/development/CROSS_PLATFORM.md`](development/CROSS_PLATFORM.md) | Comandos equivalentes en macOS/Linux y scripts multiplataforma |
+| [`SECURITY.md`](../SECURITY.md) | Politica de seguridad y reporte privado de vulnerabilidades |
 | [`docs/TEST_PLAN.md`](TEST_PLAN.md) | Estrategia, fixtures FX-01..FX-10, casos y validacion manual |
 | [`CONTRIBUTING.md`](../CONTRIBUTING.md) | Entorno, convenciones, flujo de cambio y donde agregar codigo |
 | [`AGENTS.md`](../AGENTS.md) | Reglas para agentes de IA y colaboradores |

@@ -43,6 +43,8 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 - [`docs/development/FRONTEND.md`](docs/development/FRONTEND.md) - Interfaz web: estructura, flujo y pruebas.
 - [`docs/development/BACKUP.md`](docs/development/BACKUP.md) - Respaldo y restauracion de `data/`.
 - [`docs/development/RETENTION.md`](docs/development/RETENTION.md) - Retencion, limpieza con confirmacion y deduplicacion por hash.
+- [`docs/development/CROSS_PLATFORM.md`](docs/development/CROSS_PLATFORM.md) - Comandos equivalentes en macOS/Linux y scripts multiplataforma.
+- [`SECURITY.md`](SECURITY.md) - Politica de seguridad y reporte privado de vulnerabilidades.
 - [`docs/decisions/`](docs/decisions/) - Registro de decisiones de arquitectura (ADR).
 - [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) - Estrategia de pruebas y fixtures DXF de referencia.
 - [`docs/audit/2026-12-15-product-and-engineering-audit.md`](docs/audit/2026-12-15-product-and-engineering-audit.md) - Auditoria, riesgos y hoja de ruta.
@@ -70,7 +72,7 @@ Las carpetas `agents/`, `integrations/` y algunas subcarpetas de `tests/` solo c
 
 ## Inicio rapido (entorno de desarrollo)
 
-Requisitos: Python >= 3.12, Node.js LTS y Git. PostgreSQL y Docker son opcionales (ver `docs/development/ENVIRONMENT.md`).
+Requisitos: Python >= 3.12, Node.js LTS y Git. PostgreSQL y Docker son opcionales (ver `docs/development/ENVIRONMENT.md`). El flujo automatico con PowerShell esta validado en Windows; para macOS/Linux use los comandos equivalentes de `docs/development/CROSS_PLATFORM.md`.
 
 ### Automatico (recomendado)
 

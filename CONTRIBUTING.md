@@ -6,7 +6,7 @@ Si usas un agente de IA, empieza por `AGENTS.md` y las skills en `.opencode/skil
 
 ## 1. Requisitos
 
-- Windows 10/11 con PowerShell (el flujo actual esta probado ahi).
+- Windows 10/11 con PowerShell es el flujo validado localmente; en macOS/Linux consulte [`docs/development/CROSS_PLATFORM.md`](docs/development/CROSS_PLATFORM.md).
 - Python 3.12 o superior (el entorno validado usa 3.13.17).
 - Node.js LTS y npm (validado con Node 24 y npm 11).
 - Git.

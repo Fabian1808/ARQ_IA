@@ -10,11 +10,11 @@ Este directorio contiene los recursos de prueba **transversales**. Las pruebas d
 | `apps/frontend/src/test/` | Pruebas Vitest de UI y formateo |
 | `apps/frontend/e2e/` | Flujo E2E Playwright contra build y servidor aislado |
 | `tests/fixtures/dxf/` | Fixtures DXF deterministas FX-01..FX-10 |
-| `tests/integration/` | Reservado para pruebas que crucen apps/paquetes (hoy sin casos) |
-| `tests/regression/` | Reservado para regresion con planos reales anonimizados |
-| `tests/acceptance/` | Reservado para criterios de aceptacion del MVP |
+| `tests/integration/` | Reservado para pruebas que crucen apps/paquetes (hoy sin casos, ver README) |
+| `tests/regression/` | Reservado para regresion con planos reales anonimizados (hoy sin casos, ver README) |
+| `tests/acceptance/` | Reservado para criterios de aceptacion del MVP (hoy sin casos, ver README) |
 
-Las carpetas reservadas solo contienen `.gitkeep`: no son funcionalidad implementada.
+Las carpetas reservadas estan documentadas con un `README.md` que aclara que no son funcionalidad implementada.
 
 ## Reglas de los fixtures
 

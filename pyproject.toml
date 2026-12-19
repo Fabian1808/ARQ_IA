@@ -3,7 +3,12 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-# Proyecto en modo workspace: los paquetes se declararan al implementar cada modulo.
+# Modelo de workspace: el proyecto no se distribuye como wheel todavia.
+# El backend y los scripts se ejecutan desde la raiz con el pythonpath de
+# pytest/pyproject y `uvicorn --app-dir apps/backend`; `packages/` contiene
+# modulos importables por ese mismo pythonpath. Dejar `packages = []` evita
+# empaquetar codigo a medias; al publicar un paquete se declararan
+# explicitamente los paquetes reales y sus entry points.
 packages = []
 
 [project]
