@@ -111,6 +111,7 @@ Los contratos definitivos se implementaran con Pydantic y JSON Schema en la Fase
 ## 10. Pendientes de definicion (fases siguientes)
 
 - Cola de trabajos persistente o con multiples procesos si se requiere ejecucion distribuida; hoy la cola es en memoria del proceso y las tareas interrumpidas no se reanudan.
-- Contratos definitivos de cada agente y herramienta para Revit/SketchUp/MEP y RAG.
-- Autenticacion multiusuario, visor grafico de DXF y edicion controlada con aprobacion.
-- Respaldos automaticos programados, E2E automatizado, validacion en CI con PostgreSQL y retencion de datos.
+- Contratos definitivos de cada agente y herramienta para AutoLISP/AutoCAD, Revit, SketchUp, MEP y RAG.
+- Autenticacion multiusuario y manejo de token en la interfaz si se habilita acceso remoto.
+- Respaldos automaticos programados, ampliacion de cobertura, regresion con planos reales anonimizados y guia de usuario final.
+- Decision del propietario sobre `LICENSE`; el job PostgreSQL de CI queda por validar en GitHub Actions (en local no hay PostgreSQL ni Docker).

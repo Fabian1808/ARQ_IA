@@ -79,7 +79,7 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | --- | --- |
 | [`CHANGELOG.md`](../CHANGELOG.md) | Historial de cambios por dia/fase |
 | [`docs/audit/2026-12-15-product-and-engineering-audit.md`](audit/2026-12-15-product-and-engineering-audit.md) | Auditoria, riesgos, deuda tecnica y hoja de ruta priorizada |
-| [`docs/audit/2026-12-16-robustness-pass.md`](audit/2026-12-16-robustness-pass.md) | Avance 2026-12-16: hallazgos cerrados, verificacion y pendientes |
+| [`docs/audit/2026-12-16-robustness-pass.md`](audit/2026-12-16-robustness-pass.md) | Bitacora de cierres, verificacion y pendientes reales (2026-12-16 a 2026-12-19) |
 | [`docs/user/`](user/) | Reservado para guia de usuario final (pendiente) |
 
 ## 3. Estructura del repositorio
@@ -89,8 +89,8 @@ ARQ-AI/
   apps/backend/        FastAPI: api, services, schemas, models, core, tests
   apps/frontend/       React 19 + TypeScript + Vite (src, test)
   packages/            Dominio y logica reutilizable
-  agents/              Futuros agentes por dominio (fase 2+; hoy solo .gitkeep)
-  integrations/        Futuros adaptadores CAD/BIM (fase 3+)
+  agents/              Futuros agentes por dominio (fase 2+; hoy solo README de andamiaje)
+  integrations/        Futuros adaptadores CAD/BIM (fase 3+; hoy solo README de andamiaje)
   infrastructure/      Alembic, generador de fixtures, lockfile
   tests/               Fixtures DXF y pruebas transversales
   docs/                Documentacion del proyecto

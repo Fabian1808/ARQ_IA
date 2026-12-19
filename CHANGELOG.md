@@ -4,6 +4,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Documentacion (2026-12-19 - Actualizacion de README y estado de avances)
+
+- **README:** se actualizan el estado por fases, la seccion "Que incluye hoy", la lista de documentacion (incluye bitacora de robustez y ADR-0001 a ADR-0019) y una seccion "Próximos pasos" que distingue decisiones del propietario, mejoras opcionales y fases futuras.
+- **Auditoria y arquitectura:** la auditoria del 2026-12-15 resume el estado de cierre P0/P1/P2; `ARCHITECTURE.md` actualiza los pendientes reales (sin visor, E2E, PostgreSQL CI ni retencion como pendientes) y `docs/INDEX.md` corrige el estado del andamiaje.
+- **Pruebas:** sin cambios de codigo; se mantiene la verificacion vigente (145 backend + 30 frontend + 1 E2E con axe).
+
 ### Añadido y mejorado (2026-12-19 - Facilidad de uso en la interfaz)
 
 - **Carga DXF por arrastre:** la tarjeta de carga acepta arrastrar y soltar un `.dxf` con validación de extensión y estado textual visible; el selector accesible se conserva.

@@ -63,6 +63,8 @@ Escala 1-10, orientada a "que tan lejos esta de un uso sostenido", no a la calid
 
 Prioridad: **P0** = riesgo alto o bloquea uso sostenido; **P1** = importante para la siguiente iteracion; **P2** = mejora planificada.
 
+**Estado de cierre al 2026-12-19:** P0-1 a P0-4 y P1-1 a P1-10 cerrados; P2-1, P2-2, P2-4 a P2-6, P2-8 a P2-13 cerrados; P2-3 parcial (`SECURITY.md` agregado, `LICENSE` pendiente de decision del propietario) y P2-7 se mantiene en espanol por decision. La evidencia por fecha esta en `docs/audit/2026-12-16-robustness-pass.md` y `CHANGELOG.md`. En la seccion 6 quedan como mejoras opcionales el instalador para usuarios no tecnicos y el boton "crear proyecto de ejemplo" en la interfaz.
+
 ### P0 - Cerrar antes de compartir el proyecto
 
 | ID | Hallazgo | Evidencia | Impacto | Recomendacion |
@@ -143,7 +145,7 @@ Debilidades y acciones:
 | Scripts dispersos | Centralizados en `scripts/` con nombres claros |
 | Migraciones sin prueba en limpio | CI con `alembic upgrade head` en SQLite y PostgreSQL (P1-5) |
 
-## 8. Hoja de ruta recomendada
+## 8. Hoja de ruta recomendada (ejecutada al 2026-12-19; se conserva como registro)
 
 ### Bloque A - Confiabilidad y facilidad (1-2 dias)
 
@@ -186,7 +188,7 @@ Para que el proyecto sea mas facil de retomar y mejorar:
 - `.editorconfig` y `.gitattributes` (incluye `*.dxf -text` para proteger fixtures).
 - Este informe y `tests/README.md`.
 
-Pendiente inmediato despues de esta iteracion: CI (P0-1), porque sin el, los demas avances dependen de disciplina manual.
+Pendiente inmediato despues de esta iteracion: CI (P0-1), porque sin el, los demas avances dependen de disciplina manual. **Resuelto:** CI implementado con jobs de backend, frontend, E2E y PostgreSQL; ver `.github/workflows/ci.yml` y `docs/audit/2026-12-16-robustness-pass.md`.
 
 ## 10. Metricas para no retroceder
 

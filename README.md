@@ -20,14 +20,24 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 | Fase | Estado |
 | --- | --- |
 | 0. Requisitos y entorno | Completada |
-| 1. Backend e IA | Completada: Dias 3-10 (API, proyectos, archivos, analisis DXF, geometria, reportes, asistente IA local e interfaz web) |
-| 2. CAD/DXF | En curso: inventario, geometria determinista y reportes completados; pendiente ampliacion de regresion |
-| 3. AutoLISP | Pendiente |
-| 4. Revit | Pendiente |
-| 5. SketchUp | Pendiente |
-| 6. MEP | Pendiente |
-| 7. RAG y normativa | Pendiente |
-| 8. Integracion y calidad | En curso: CI (backend, frontend, E2E y PostgreSQL), lint, formato y accesibilidad automatizada |
+| 1. Backend e IA | Completada: API, proyectos, archivos, analisis DXF asincrono, geometria, reportes, asistente IA local, interfaz web y cierre de la auditoria P0/P1/P2 (salvo `LICENSE` y mejoras opcionales) |
+| 2. CAD/DXF | Base completada: inventario, geometria determinista, visor 2D, versionado y reportes; pendiente ampliar la regresion con planos reales anonimizados |
+| 3. AutoLISP | Pendiente (fase futura) |
+| 4. Revit | Pendiente (fase futura) |
+| 5. SketchUp | Pendiente (fase futura) |
+| 6. MEP | Pendiente (fase futura) |
+| 7. RAG y normativa | Pendiente (fase futura) |
+| 8. Integracion y calidad | En curso: CI (backend, frontend, E2E y PostgreSQL), lint, formato, axe y verificacion local; pendiente validar el job PostgreSQL en GitHub Actions y ampliar cobertura/regresion |
+
+## Que incluye hoy
+
+- **Proyectos y archivos:** crear, listar, editar, archivar/eliminar; carga DXF por selector o arrastrando el archivo, deduplicacion por SHA-256, versionado con historial y comparacion de hashes.
+- **Analisis DXF:** cola asincrona con progreso por etapas, polling y cancelacion; geometria determinista en unidades de `$INSUNITS`, advertencias trazables y visor geometrico 2D de solo lectura por capas.
+- **Reportes y trazabilidad:** exportacion JSON/CSV/XLSX con fuente, hash, unidades, tolerancia y advertencias; consulta de auditoria por proyecto en la interfaz.
+- **Busqueda y filtros:** proyectos, archivos, analisis, reportes y auditoria con filtros por texto, estado y fechas.
+- **Asistente local:** Ollama con contexto de resumenes verificados, historial por proyecto, control de concurrencia y guia de instalacion con comandos copiables cuando el servicio no esta listo.
+- **Facilidad de uso:** ayuda en contexto y glosario de advertencias, diagnostico copiable en la cabecera, estados vacios claros y accesibilidad WCAG 2.1 A/AA verificada con axe.
+- **Operacion y calidad:** respaldo/restauracion verificable, retencion y limpieza con confirmacion, acceso local por defecto con token opcional, readiness/request ID, benchmark sintetico, CI y E2E Playwright.
 
 ## Documentacion
 
@@ -45,9 +55,10 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 - [`docs/development/RETENTION.md`](docs/development/RETENTION.md) - Retencion, limpieza con confirmacion y deduplicacion por hash.
 - [`docs/development/CROSS_PLATFORM.md`](docs/development/CROSS_PLATFORM.md) - Comandos equivalentes en macOS/Linux y scripts multiplataforma.
 - [`SECURITY.md`](SECURITY.md) - Politica de seguridad y reporte privado de vulnerabilidades.
-- [`docs/decisions/`](docs/decisions/) - Registro de decisiones de arquitectura (ADR).
+- [`docs/decisions/`](docs/decisions/) - Registro de decisiones de arquitectura (ADR-0001 a ADR-0019).
 - [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) - Estrategia de pruebas y fixtures DXF de referencia.
-- [`docs/audit/2026-12-15-product-and-engineering-audit.md`](docs/audit/2026-12-15-product-and-engineering-audit.md) - Auditoria, riesgos y hoja de ruta.
+- [`docs/audit/2026-12-15-product-and-engineering-audit.md`](docs/audit/2026-12-15-product-and-engineering-audit.md) - Auditoria, riesgos, estado de cierres y hoja de ruta.
+- [`docs/audit/2026-12-16-robustness-pass.md`](docs/audit/2026-12-16-robustness-pass.md) - Bitacora de cierres, verificacion y pendientes reales (2026-12-16 a 2026-12-19).
 - [`.opencode/skills/`](.opencode/skills/) - Skills del proyecto para asistentes de IA.
 - [`CHANGELOG.md`](CHANGELOG.md) - Historial de cambios.
 
@@ -68,7 +79,7 @@ docs/                 Arquitectura, ADR, API, desarrollo y auditoria
 .opencode/skills/     Instrucciones del proyecto para asistentes de IA
 ```
 
-Las carpetas `agents/`, `integrations/` y algunas subcarpetas de `tests/` solo contienen `.gitkeep`: son andamiaje de fases futuras, no funcionalidad implementada.
+Las carpetas `agents/`, `integrations/` y algunas subcarpetas de `tests/` solo contienen README de andamiaje y `.gitkeep`: son andamiaje de fases futuras, no funcionalidad implementada.
 
 ## Inicio rapido (entorno de desarrollo)
 
@@ -175,9 +186,9 @@ OpenCode las descubre automaticamente; tambien sirven como guia si trabajas con 
 - Frontend manual: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run build` (incluye presupuesto de bundle), `npm run test:e2e`
 - Respaldo: `.\scripts\backup.ps1` y restauracion: `.\scripts\restore.ps1 <respaldo.zip> -Force` (ver `docs/development/BACKUP.md`)
 
-El prototipo del Dia 10 ya permite crear proyectos, cargar y analizar DXF (analisis asincrono con progreso y cancelacion), revisar areas/perimetros/advertencias/inventario, descargar reportes JSON/CSV/XLSX y conversar con el asistente local (ver `CHANGELOG.md` y `docs/development/FRONTEND.md`).
+El prototipo permite crear y gestionar proyectos, cargar y versionar DXF (por selector o arrastrar y soltar), analizarlos de forma asincrona con progreso y cancelacion, revisar contornos en el visor 2D, advertencias con glosario e inventario, descargar reportes JSON/CSV/XLSX, consultar la auditoria y conversar con el asistente local. Tambien incluye busqueda y filtros en los listados, guia de Ollama con comandos copiables y diagnostico tecnico copiable desde la cabecera (ver `CHANGELOG.md` y `docs/development/FRONTEND.md`).
 
-La auditoria del 2026-12-15 identifica las brechas para convertirlo en una herramienta sostenible (CI, analisis asincrono, backups, paginacion, E2E y seguridad) y prioriza el trabajo en `docs/audit/2026-12-15-product-and-engineering-audit.md`. El avance del 2026-12-16 (acceso local seguro, readiness, request ID, limites y frontend resiliente) se resume en `docs/audit/2026-12-16-robustness-pass.md`; el analisis DXF asincrono con polling y cancelacion se documento en el ADR-0007, las pruebas E2E/contrato de tipos en el ADR-0008, la retencion y deduplicacion en el ADR-0009, el lint/presupuesto en el ADR-0010, la accesibilidad axe en el ADR-0011, la validacion con PostgreSQL en CI en el ADR-0012, el visor geometrico 2D de solo lectura en el ADR-0013, el CRUD de proyectos, archivos y reportes en el ADR-0014, la consulta de auditoria por proyecto en el ADR-0015, el benchmark sintetico de rendimiento en el ADR-0016 y `docs/development/BENCHMARKS.md`, y el versionado de archivos con historial y comparacion de hashes en el ADR-0017.
+La auditoria del 2026-12-15 se cerro en su alcance P0/P1 y P2 (salvo `LICENSE` y mejoras opcionales): acceso local seguro, readiness, request ID, limites, frontend resiliente, analisis asincrono, backups, retencion, CI/E2E/axe, PostgreSQL en CI, visor 2D, CRUD, auditoria visible, benchmark, versionado, busqueda/filtros y facilidad de uso. El detalle por fecha, la evidencia de verificacion y los pendientes reales estan en `docs/audit/2026-12-16-robustness-pass.md`; las decisiones se registran en los ADR-0001 a ADR-0019 de `docs/decisions/`.
 
 ### Acceso local y exposicion en red
 
@@ -193,6 +204,15 @@ Detenga el backend para restaurar. El respaldo puede hacerse en caliente:
 ```
 
 El ZIP incluye `manifest.json` con SHA-256 por archivo y bases SQLite consistentes; la restauracion valida rutas, checksums e integridad y guarda antes un respaldo del estado actual en `backups\pre-restore\`. `backups/` no se versiona. PostgreSQL no se respalda con este script (use `pg_dump`); detalles y limites en `docs/development/BACKUP.md`.
+
+## Próximos pasos
+
+El flujo MVP local está completo y verificado; los pasos que quedan son decisiones del propietario, mejoras opcionales de producto y las fases futuras del plan maestro, no bloqueos para usar o demostrar el prototipo:
+
+1. **Decisión del propietario:** definir `LICENSE` (académico/privado) y validar el job `postgres` de CI en GitHub Actions (en local no hay PostgreSQL ni Docker).
+2. **Producto y facilidad de uso:** botón «crear proyecto de ejemplo» en la interfaz, instalador/ejecutable para usuarios no técnicos, zoom/pan/selección en el visor 2D, respaldos automáticos programados y guía de usuario final en `docs/user/`.
+3. **Calidad y operación:** regresión con planos reales anonimizados, medición de cobertura (`pytest-cov`/`vitest --coverage`), cola de análisis persistente si se requiere multiproceso y manejo de `API_TOKEN` en la interfaz si se habilita acceso remoto.
+4. **Fases futuras:** integraciones AutoLISP/AutoCAD (fase 3), Revit (fase 4), SketchUp (fase 5), MEP (fase 6) y RAG/normativa con fuentes trazables (fase 7).
 
 ## Convenciones
 
