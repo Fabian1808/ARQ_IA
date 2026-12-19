@@ -22,7 +22,7 @@ from app.core.errors import AppError, ConflictError, InvalidInputError, NotFound
 from app.models.entities import Project, Report, StoredFile, Task, TaskRun, utcnow
 from app.schemas.analysis import AnalyzeRequest, TaskResponse
 from app.services.audit import record_audit_event
-from app.services.files import get_file
+from app.services.files import get_file, resolve_working_path
 from app.services.projects import get_project
 from app.services.storage import ProjectStorage
 from app.services.tasks import empty_task_payload, get_task
@@ -500,13 +500,14 @@ def create_analysis_task(
     """Valida el archivo y encola una tarea de analisis en estado ``pending``."""
     record = get_file(db, file_id)
     project = get_project(db, record.project_id)
-    working_path = storage.project_path(
-        record.project_id, "working", f"{record.id}{record.extension}"
-    )
+    working_path = resolve_working_path(db, storage, record)
     if not working_path.is_file():
+        working_relative = working_path.relative_to(
+            storage.project_dir(record.project_id)
+        ).as_posix()
         raise NotFoundError(
             "Copia de trabajo del archivo no encontrada",
-            details={"file_id": str(record.id), "path": f"working/{record.id}{record.extension}"},
+            details={"file_id": str(record.id), "path": working_relative},
         )
 
     task_id = uuid.uuid4()
@@ -521,6 +522,8 @@ def create_analysis_task(
         execution_mode="read_only",
         input_data={
             "file_id": str(record.id),
+            "file_version": record.current_version,
+            "file_sha256": record.sha256,
             "report_formats": _report_formats(options),
             "progress": "queued",
         },
@@ -666,9 +669,9 @@ def run_analysis_task(
         return _finalize_failed(
             db, storage, task_id, project.id, None, "Archivo no encontrado", None
         )
-    working_path = storage.project_path(
-        record.project_id, "working", f"{record.id}{record.extension}"
-    )
+    raw_version = (task.input_data or {}).get("file_version")
+    task_version = raw_version if isinstance(raw_version, int) else None
+    working_path = resolve_working_path(db, storage, record, task_version)
     if not working_path.is_file():
         return _finalize_failed(
             db,

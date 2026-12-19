@@ -23,6 +23,7 @@ from app.schemas.geometry import (
     GeometryPreview,
     PreviewPoint,
 )
+from app.services.files import resolve_working_path
 from app.services.storage import ProjectStorage
 from app.services.tasks import get_task
 from packages.document_processing import read_dxf_inventory
@@ -64,9 +65,9 @@ def build_geometry_preview(
             "Archivo del analisis no encontrado",
             details={"task_id": str(task.id), "file_id": str(task.file_id)},
         )
-    working_path = storage.project_path(
-        record.project_id, "working", f"{record.id}{record.extension}"
-    )
+    raw_version = (task.input_data or {}).get("file_version")
+    task_version = raw_version if isinstance(raw_version, int) else None
+    working_path = resolve_working_path(db, storage, record, task_version)
     if not working_path.is_file():
         raise NotFoundError(
             "Copia de trabajo del archivo no encontrada",
@@ -76,6 +77,8 @@ def build_geometry_preview(
     data = read_dxf_inventory(working_path)
     unit = unit_info(data.units_code)
     results_by_handle: dict[str, dict[str, Any]] = {}
+    source = (task.result or {}).get("source")
+    source_info: dict[str, Any] = source if isinstance(source, dict) else {}
     for item in (task.result or {}).get("results", []):
         if isinstance(item, dict) and isinstance(item.get("handle"), str):
             results_by_handle[item["handle"]] = item
@@ -141,8 +144,8 @@ def build_geometry_preview(
     return GeometryPreview(
         task_id=task.id,
         file_id=record.id,
-        filename=record.filename,
-        file_hash=record.sha256,
+        filename=str(source_info.get("filename") or record.filename),
+        file_hash=str(source_info.get("file_hash") or record.sha256),
         units=unit.name,
         units_label=unit.label,
         units_known=unit.to_meters is not None,

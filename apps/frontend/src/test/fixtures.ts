@@ -2,6 +2,7 @@ import type {
   AIStatus,
   Analysis,
   ChatReply,
+  FileVersion,
   GeometryPreview,
   Project,
   Report,
@@ -34,6 +35,22 @@ export function makeFile(overrides: Partial<StoredFile> = {}): StoredFile {
     version: 1,
     status: "ready",
     created_at: "2026-12-15T10:01:00Z",
+    ...overrides,
+  };
+}
+
+export function makeFileVersion(overrides: Partial<FileVersion> = {}): FileVersion {
+  return {
+    id: "v1",
+    file_id: "f1",
+    version_number: 1,
+    sha256: "a".repeat(64),
+    size_bytes: 4096,
+    created_by: "local_user",
+    created_at: "2026-12-15T10:01:00Z",
+    is_current: true,
+    previous_sha256: null,
+    hash_changed: null,
     ...overrides,
   };
 }

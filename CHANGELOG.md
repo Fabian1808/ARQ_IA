@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y corregido (2026-12-19 - Versionado de archivos con historial y hashes)
+
+- **Nueva version (P2-5):** `POST /api/v1/files/{file_id}/versions` agrega una revision DXF sin sobrescribir las anteriores. La version 1 conserva `originals/<id>.dxf` y `working/<id>.dxf`; las versiones `n >= 2` usan `.v<n>.dxf`. Actualiza metadatos del archivo y manifiesto (`previous_sha256`, `version_created_at`), audita `file.version_created` y rechaza con `409` hash identico o tareas activas, `415`/`422` extension no permitida o distinta y DXF invalido, y `404` archivo inexistente. Los temporales y copias parciales se limpian ante fallos.
+- **Historial:** `GET /api/v1/files/{file_id}/versions` lista las versiones de la mas reciente a la mas antigua con `is_current`, `previous_sha256` y `hash_changed`; contrato `FileVersionRead`/`FileVersionListResponse` cubierto por la prueba de tipos.
+- **Analisis y visor:** `create_analysis_task` guarda `file_version` y `file_sha256` en `input_data`; el analisis y la vista previa geometrica resuelven la copia de trabajo de la version de cada tarea, de modo que un analisis antiguo sigue mostrando la version que analizo. Los registros legacy sin `file_versions` usan la ruta historica.
+- **Eliminacion:** `DELETE /files/{file_id}` borra todas las copias de todas las versiones y el manifiesto.
+- **Interfaz:** `FileWorkspace.tsx` muestra el historial del archivo seleccionado (version actual/anterior, tamano, fecha, SHA-256, autor y comparacion con la anterior) y permite cargar una nueva version con refresco de archivos, tareas y versiones; el E2E carga una segunda version y ejecuta axe sobre el workspace actualizado.
+- **Pruebas:** 5 pruebas backend nuevas en `test_file_versions.py` (140 aprobadas + 2 opt-in omitidas), 1 prueba Vitest nueva (25 en total) y E2E con 5 escaneos axe; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
+- **Documentacion:** ADR-0017 y actualizacion de `API.md`, `DATA_MODEL.md`, `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md`, `README.md`, `AGENTS.md` y `audit/2026-12-16-robustness-pass.md`.
+
 ### Añadido y corregido (2026-12-17 - Benchmark de rendimiento DXF/geometria)
 
 - **Script (P2-13):** `scripts/benchmark_dxf.py` genera DXFs sinteticos temporales (rectangulos cerrados en metros) y mide lectura (`read_dxf_inventory`) y geometria (`analyze_contour`) por separado; soporta `--sizes`, `--json` y `--keep-dir`, sin tocar fixtures ni `data/`.

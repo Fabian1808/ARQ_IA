@@ -30,6 +30,25 @@ export interface StoredFile {
   created_at: string;
 }
 
+export interface FileVersion {
+  id: string;
+  file_id: string;
+  version_number: number;
+  sha256: string;
+  size_bytes: number;
+  created_by: string;
+  created_at: string;
+  is_current: boolean;
+  previous_sha256: string | null;
+  hash_changed: boolean | null;
+}
+
+export interface FileVersionList {
+  items: FileVersion[];
+  total: number;
+  current_version: number;
+}
+
 export interface SummaryInfo {
   detected: number;
   valid: number;

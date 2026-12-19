@@ -172,3 +172,13 @@ No se ejecuto la prueba real con Ollama ni un flujo manual completo en navegador
 - **Objetivos y medicion local:** 1k/10k/100k entidades en 0.11 s / 1.05 s / 11.3 s (objetivos <= 2 s / 15 s / 180 s); documentado en `docs/development/BENCHMARKS.md`.
 - **Verificacion:** 133 pruebas backend aprobadas (+2 opt-in omitidas: Ollama y PostgreSQL), 24 Vitest y 1 E2E Playwright; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
 - **Documentacion:** ADR-0016 y actualizacion de `BENCHMARKS.md`, `TEST_PLAN.md`, `INDEX.md`, `README.md`, `AGENTS.md` y `CHANGELOG.md`.
+
+## 16. Actualizacion 2026-12-19 - Versionado de archivos (P2-5)
+
+- **Backend:** `POST /api/v1/files/{file_id}/versions` agrega una revision sin sobrescribir las anteriores (v1 conserva `originals/<id>.dxf` y `working/<id>.dxf`; v2+ usan `.v<n>.dxf`), actualiza metadatos y manifiesto y audita `file.version_created` con `previous_sha256`/`sha256`/`hash_changed`. Rechaza con `409` hash identico o tareas activas, `415`/`422` extension o DXF invalidos y `404` archivo inexistente; limpia temporales y copias parciales ante fallos.
+- **Historial:** `GET /api/v1/files/{file_id}/versions` devuelve las versiones descendentes con `is_current`, `previous_sha256` y `hash_changed` respecto a la anterior, mas `total` y `current_version`.
+- **Analisis y vista previa:** `create_analysis_task` guarda `file_version`/`file_sha256` en `input_data` y resuelve la copia de trabajo de la version vigente; `run_analysis_task` y `geometry_preview` usan la version de cada tarea (con respaldo legacy a la ruta historica), de modo que un analisis antiguo sigue mostrando la v1 tras cargar v2.
+- **Limpieza:** `DELETE /files/{file_id}` elimina todas las copias de todas las versiones y el manifiesto.
+- **Interfaz:** `FileWorkspace.tsx` muestra el historial del archivo seleccionado (version actual/anterior, fecha, tamano, SHA-256, autor y comparacion de hashes) y permite cargar una nueva version con refresco de archivos, tareas y versiones.
+- **Verificacion:** 140 pruebas backend aprobadas (+2 opt-in omitidas: Ollama y PostgreSQL), 25 Vitest y 1 E2E Playwright con 5 escaneos axe; `ruff`, `mypy`, `tsc`, ESLint, Prettier y build con presupuesto en verde.
+- **Documentacion:** ADR-0017 y actualizacion de `API.md`, `DATA_MODEL.md`, `FRONTEND.md`, `TEST_PLAN.md`, `INDEX.md`, `README.md`, `AGENTS.md` y `CHANGELOG.md`.

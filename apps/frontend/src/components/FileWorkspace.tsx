@@ -9,7 +9,7 @@ import {
   shortHash,
   statusLabel,
 } from "../format";
-import type { Analysis, StoredFile, TaskListItem } from "../types";
+import type { Analysis, FileVersion, StoredFile, TaskListItem } from "../types";
 import { AnalysisView } from "./AnalysisView";
 
 function isActiveAnalysis(status: string): boolean {
@@ -32,6 +32,8 @@ function taskTone(status: string): string {
 interface FileWorkspaceProps {
   files: StoredFile[];
   selectedFileId: string | null;
+  versions: FileVersion[];
+  versionsLoading: boolean;
   analysis: Analysis | null;
   analysisLoading: boolean;
   uploading: boolean;
@@ -41,6 +43,7 @@ interface FileWorkspaceProps {
   activeTaskId: string | null;
   onLoadMoreTasks: () => Promise<void>;
   onUpload: (file: File) => Promise<void>;
+  onUploadVersion: (fileId: string, file: File) => Promise<boolean>;
   onSelectFile: (fileId: string) => void;
   onDeleteFile: (file: StoredFile) => Promise<boolean>;
   onAnalyze: (fileId: string) => Promise<void>;
@@ -52,6 +55,8 @@ interface FileWorkspaceProps {
 export function FileWorkspace({
   files,
   selectedFileId,
+  versions,
+  versionsLoading,
   analysis,
   analysisLoading,
   uploading,
@@ -61,6 +66,7 @@ export function FileWorkspace({
   activeTaskId,
   onLoadMoreTasks,
   onUpload,
+  onUploadVersion,
   onSelectFile,
   onDeleteFile,
   onAnalyze,
@@ -70,8 +76,11 @@ export function FileWorkspace({
 }: FileWorkspaceProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [versionError, setVersionError] = useState<string | null>(null);
+  const [uploadingVersion, setUploadingVersion] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const selectedFile = files.find((file) => file.id === selectedFileId) ?? null;
 
   const handleDeleteFile = async (file: StoredFile) => {
     const confirmed = window.confirm(
@@ -109,6 +118,25 @@ export function FileWorkspace({
     }
     setUploadError(null);
     await onUpload(file);
+  };
+
+  const handleVersionFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !selectedFile) {
+      return;
+    }
+    if (!file.name.toLowerCase().endsWith(".dxf")) {
+      setVersionError("Solo se aceptan archivos .dxf en ASCII.");
+      return;
+    }
+    setVersionError(null);
+    setUploadingVersion(true);
+    try {
+      await onUploadVersion(selectedFile.id, file);
+    } finally {
+      setUploadingVersion(false);
+    }
   };
 
   return (
@@ -249,6 +277,81 @@ export function FileWorkspace({
           ) : null}
         </section>
       </div>
+
+      <section className="card" aria-label="Versiones del archivo">
+        <div className="panel-heading">
+          <div>
+            <h3>
+              Versiones del archivo{" "}
+              {selectedFile ? <span className="muted">({selectedFile.filename})</span> : null}
+            </h3>
+            <p className="muted">
+              Cada version conserva su original y su copia de trabajo; las anteriores no se
+              sobrescriben. Cargar una nueva version no ejecuta el analisis automaticamente.
+            </p>
+          </div>
+          {selectedFile ? (
+            <label className="button button--ghost button--small">
+              {uploadingVersion ? "Subiendo…" : "Cargar nueva version"}
+              <input
+                type="file"
+                accept=".dxf"
+                aria-label="Nueva version DXF"
+                onChange={handleVersionFile}
+                disabled={uploadingVersion || uploading}
+                hidden
+              />
+            </label>
+          ) : null}
+        </div>
+        {versionError ? <p className="field-error">{versionError}</p> : null}
+        {!selectedFile ? (
+          <div className="empty empty--compact">
+            <p className="muted">Seleccione un archivo para ver y cargar sus versiones.</p>
+          </div>
+        ) : versionsLoading && versions.length === 0 ? (
+          <div className="empty empty--compact">
+            <p className="muted">Cargando versiones…</p>
+          </div>
+        ) : versions.length === 0 ? (
+          <div className="empty empty--compact">
+            <p className="muted">Aun no hay versiones registradas para este archivo.</p>
+          </div>
+        ) : (
+          <ol className="version-list">
+            {versions.map((version) => (
+              <li className="version-item" key={version.id}>
+                <div className="version-item__head">
+                  <span className="version-item__label">
+                    <code>v{version.version_number}</code>
+                    {version.is_current ? (
+                      <span className="pill pill--ok">Actual</span>
+                    ) : (
+                      <span className="pill pill--neutral">Anterior</span>
+                    )}
+                  </span>
+                  <span className="muted">
+                    {formatBytes(version.size_bytes)} · {formatDate(version.created_at)}
+                  </span>
+                </div>
+                <span className="version-item__hash" title={version.sha256}>
+                  SHA-256 {shortHash(version.sha256)} · {version.created_by}
+                </span>
+                {version.previous_sha256 ? (
+                  <span className="version-item__meta muted">
+                    {version.hash_changed
+                      ? "Hash distinto a la version anterior"
+                      : "Mismo hash que la version anterior"}{" "}
+                    (anterior: {shortHash(version.previous_sha256)})
+                  </span>
+                ) : (
+                  <span className="version-item__meta muted">Version inicial</span>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
 
       {analysis && isActiveAnalysis(analysis.status) ? (
         <section

@@ -50,6 +50,15 @@ test("crea proyecto, analiza FX-01, descarga reporte y conserva actividad", asyn
   ).toBeVisible();
   await expectNoAxeViolations(page, "workspace con analisis");
 
+  // Versionado: se agrega una nueva version sin sobrescribir el original.
+  await page
+    .getByLabel("Nueva version DXF", { exact: true })
+    .setInputFiles("../../tests/fixtures/dxf/fx03_arc_bulge_m.dxf");
+  await expect(page.getByText("Hash distinto a la version anterior")).toBeVisible();
+  await expect(page.getByText("Actual", { exact: true })).toBeVisible();
+  await expect(page.getByText("Anterior", { exact: true })).toBeVisible();
+  await expectNoAxeViolations(page, "workspace con versiones");
+
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("link", { name: "XLSX" }).first().click();
   const download = await downloadPromise;

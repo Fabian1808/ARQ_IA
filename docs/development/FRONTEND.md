@@ -2,7 +2,7 @@
 
 **Version:** 0.5 · **Fecha:** 2026-12-17\
 **Stack:** React 19 + TypeScript 5.9 + Vite 8\
-**Pruebas:** Vitest 5 + jsdom + Testing Library (24 pruebas) y Playwright E2E (1 flujo)\
+**Pruebas:** Vitest 5 + jsdom + Testing Library (25 pruebas) y Playwright E2E (1 flujo)\
 **Calidad:** ESLint 10 + Prettier 3 y presupuesto de bundle en el build\
 **Accesibilidad:** `@axe-core/playwright` (WCAG 2.1 A/AA) en el flujo E2E
 
@@ -66,7 +66,7 @@ npm run lint       # ESLint (flat config, TS, React Hooks/Refresh)
 npm run format     # Prettier --write
 npm run format:check  # verifica formato sin modificar
 npm run typecheck  # tsc --noEmit
-npm test           # Vitest, 24 pruebas
+npm test           # Vitest, 25 pruebas
 npm run build      # typecheck + build en dist/ + presupuesto de bundle
 npm run bundle:check  # valida dist/assets contra el presupuesto gzip
 npm run preview    # vista previa del build
@@ -81,7 +81,7 @@ npm run test:e2e   # build + Playwright (requiere Chrome o Chromium)
 
 ### Pruebas E2E
 
-`npm run test:e2e` compila la interfaz y ejecuta `apps/frontend/e2e/flow.spec.ts` contra un backend aislado (`scripts/e2e_server.py`) que usa SQLite y almacenamiento temporales, aplica migraciones Alembic y deshabilita la IA. El flujo crea un proyecto, carga `fx01_rect_closed_m.dxf`, espera el analisis asincrono, comprueba 20 m² / 18 m sin advertencias, descarga el XLSX, recarga y recupera la actividad y el resultado. Tambien valida el visor geometrico 2D (SVG con contornos visibles y alternancia de capas). Ademas ejecuta axe (WCAG 2.1 A/AA) en inicio, workspace con analisis, Reportes y Asistente, y valida la navegacion por teclado del `tablist` con flechas, Home y End.
+`npm run test:e2e` compila la interfaz y ejecuta `apps/frontend/e2e/flow.spec.ts` contra un backend aislado (`scripts/e2e_server.py`) que usa SQLite y almacenamiento temporales, aplica migraciones Alembic y deshabilita la IA. El flujo crea un proyecto, carga `fx01_rect_closed_m.dxf`, espera el analisis asincrono, comprueba 20 m² / 18 m sin advertencias, descarga el XLSX, carga una nueva version (FX-03) y comprueba la comparacion de hashes, recarga y recupera la actividad y el resultado. Tambien valida el visor geometrico 2D (SVG con contornos visibles y alternancia de capas). Ademas ejecuta axe (WCAG 2.1 A/AA) en inicio, workspace con analisis, workspace con versiones, Reportes y Asistente, y valida la navegacion por teclado del `tablist` con flechas, Home y End.
 
 - En local se puede usar el Chrome instalado con `$env:ARQAI_E2E_CHANNEL="chrome"`; si no, Playwright usa su Chromium (`npx playwright install chromium`).
 - El puerto por defecto es `8010` (`ARQAI_E2E_PORT` lo cambia) y Python se busca en `.venv` o en `ARQAI_PYTHON`.
@@ -111,7 +111,7 @@ FastAPI monta `apps/frontend/dist` en `/app/` y redirige `/` a `/app/`. El build
 ## 5. Flujos cubiertos
 
 1. **Proyecto:** listado, creacion con nombre/descripcion/disciplinas y seleccion. `ProjectHeader` permite editar metadatos, archivar/reactivar y eliminar con confirmacion; el sidebar marca los proyectos archivados. Al cambiar de proyecto se cargan archivos, tareas y reportes.
-2. **Carga DXF:** validacion de extension en cliente y servidor; se muestra tamano, version y SHA-256. Tras cargar, se ejecuta el analisis automaticamente.
+2. **Carga DXF y versiones:** validacion de extension en cliente y servidor; se muestra tamano, version y SHA-256. Tras cargar, se ejecuta el analisis automaticamente. Al seleccionar un archivo se consulta `GET /files/{id}/versions` y se muestra el historial (version actual/anterior, tamano, fecha, SHA-256, autor y comparacion con la version previa). "Cargar nueva version" sube otro `.dxf` con `POST /files/{id}/versions`, refresca archivos, tareas y versiones y no lanza el analisis automaticamente. Cada version conserva su original y su copia de trabajo.
 3. **Analisis:** tras cargar el DXF se envia `POST /files/{id}/analyze` (respuesta `202` con tarea `pending`); la interfaz consulta `GET /tasks/{id}` cada 400 ms hasta un estado terminal, muestra la etapa (`progress`) con barra de progreso y permite cancelar con `POST /tasks/{id}/cancel`. Si el analisis termina, muestra resumen (polilineas, validas, abiertas, invalidas, advertencias, entidades, capas, textos), fuente, unidades `$INSUNITS`, version DXF, tolerancia, tabla de areas/perimetros en unidades del dibujo y en m²/m cuando se conocen, advertencias e inventario. El inventario de capas incluye las capas usadas por entidades aunque falten en la tabla `LAYER` del DXF; se marcan como "capa implicita" para distinguirlas de las definidas. Los estados `failed` y `cancelled` se muestran con aviso y sin resultados. Para analisis completados se muestra el visor geometrico 2D de solo lectura (`GET /tasks/{id}/geometry`) con contornos SVG por capa, casillas para ocultar capas, handles opcionales, aviso de truncado y reintento ante error.
 4. **Reportes y eliminacion:** descarga directa JSON/CSV/XLSX desde el resultado y listado paginado del proyecto; archivos y reportes se eliminan con confirmacion y refresco de la actividad (el historial de analisis se conserva al eliminar un archivo).
 5. **Auditoria:** pestana con los eventos del proyecto (`GET /projects/{id}/audit`), paginacion incremental ("Cargar mas eventos"), actualizacion manual y resumen de detalles; es de solo lectura.
@@ -144,6 +144,7 @@ Cobertura funcional:
 - Edicion y archivado del proyecto, y eliminacion de proyecto, archivo y reporte con confirmacion.
 - Auditoria del proyecto: carga de eventos, resumen de detalles y paginacion con "Cargar mas eventos".
 - Carga de un DXF simulado, analisis automatico, visualizacion de 20 m²/18 m, advertencia y enlace XLSX; pestana de reportes con enlace CSV.
+- Historial de versiones del archivo seleccionado y carga de una nueva version con refresco del listado de archivos y del historial.
 - Analisis asincrono: la UI recibe `202` `pending`, consulta `GET /tasks/{id}` hasta `completed` y muestra la etapa; tambien cubre cancelacion con `POST /tasks/{id}/cancel` y aviso "Analisis cancelado".
 - Chat con contexto de tarea (`task_id`), historial local y metadatos del contexto.
 - Error 503 del asistente con mensaje que indica `ollama serve`.

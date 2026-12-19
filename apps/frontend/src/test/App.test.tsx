@@ -8,6 +8,7 @@ import {
   makeAnalysis,
   makeChatReply,
   makeFile,
+  makeFileVersion,
   makeGeometryPreview,
   makeProject,
   makeReport,
@@ -693,5 +694,85 @@ describe("App", () => {
       true,
     );
     confirmSpy.mockRestore();
+  });
+
+  it("muestra el historial de versiones y carga una nueva version", async () => {
+    const user = userEvent.setup();
+    const initialFile = makeFile();
+    const updatedFile = makeFile({
+      filename: "fx03_arc_bulge_m.dxf",
+      sha256: "b".repeat(64),
+      version: 2,
+    });
+    const initialVersions = [makeFileVersion()];
+    const replacedVersions = [
+      makeFileVersion({
+        id: "v2",
+        version_number: 2,
+        sha256: "b".repeat(64),
+        is_current: true,
+        previous_sha256: "a".repeat(64),
+        hash_changed: true,
+        created_at: "2026-12-16T09:00:00Z",
+      }),
+      makeFileVersion({ is_current: false }),
+    ];
+    let versions = initialVersions;
+    let files = [initialFile];
+    const { calls } = installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({
+        body: { items: [makeProject()], total: 1, limit: 50, offset: 0 },
+      }),
+      "GET /projects/p1/files": () => ({
+        body: { items: files, total: files.length },
+      }),
+      "GET /projects/p1/tasks": () => ({
+        body: { items: [], total: 0, limit: 20, offset: 0 },
+      }),
+      "GET /projects/p1/reports": () => ({
+        body: { items: [], total: 0, limit: 20, offset: 0 },
+      }),
+      "GET /files/f1/versions": () => ({
+        body: {
+          items: versions,
+          total: versions.length,
+          current_version: versions[0].version_number,
+        },
+      }),
+      "POST /files/f1/versions": () => {
+        files = [updatedFile];
+        versions = replacedVersions;
+        return { status: 201, body: updatedFile };
+      },
+    });
+
+    render(<App />);
+    const fileButton = await screen.findByRole("button", {
+      name: /^fx01_rect_closed_m\.dxf/,
+    });
+    await user.click(fileButton);
+
+    expect(await screen.findByText("Version inicial")).toBeInTheDocument();
+    expect(screen.getByText("Actual")).toBeInTheDocument();
+    expect(screen.getByText(/SHA-256 aaaaaaaaaaaa.*local_user/)).toBeInTheDocument();
+
+    const replacement = new File(["0\nSECTION\nEOF"], "fx03_arc_bulge_m.dxf", {
+      type: "application/dxf",
+    });
+    fireEvent.change(screen.getByLabelText("Nueva version DXF"), {
+      target: { files: [replacement] },
+    });
+
+    expect(await screen.findByText(/Hash distinto a la version anterior/)).toBeInTheDocument();
+    expect(await screen.findByText("Nueva version cargada")).toBeInTheDocument();
+    expect(screen.getByText(/ahora es la version 2/)).toBeInTheDocument();
+    expect(screen.getByText("Anterior")).toBeInTheDocument();
+    expect(calls.some((call) => call.method === "POST" && call.path === "/files/f1/versions")).toBe(
+      true,
+    );
+    expect(calls.some((call) => call.method === "GET" && call.path === "/files/f1/versions")).toBe(
+      true,
+    );
   });
 });

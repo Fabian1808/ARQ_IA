@@ -50,8 +50,8 @@
 | `version_number` | INTEGER | unico por `file_id` (`uq_file_version`) |
 | `sha256` | VARCHAR(64) | |
 | `size_bytes` | BIGINT | |
-| `original_path` | VARCHAR(512) | ruta relativa al proyecto, p. ej. `originals/<id>.dxf` |
-| `working_path` | VARCHAR(512) | ruta relativa, p. ej. `working/<id>.dxf` |
+| `original_path` | VARCHAR(512) | ruta relativa al proyecto, p. ej. `originals/<id>.dxf` (v1) u `originals/<id>.v2.dxf` |
+| `working_path` | VARCHAR(512) | ruta relativa, p. ej. `working/<id>.dxf` (v1) o `working/<id>.v2.dxf` |
 | `created_by` | VARCHAR(100) | `local_user` en version local |
 | `created_at` | TIMESTAMP WITH TZ | UTC |
 

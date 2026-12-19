@@ -187,13 +187,63 @@ Lista los archivos del proyecto (metadatos), ordenados por creacion descendente:
 
 Metadatos de un archivo registrado o 404 `not_found`.
 
+### GET `/api/v1/files/{file_id}/versions`
+
+Devuelve el historial de versiones del archivo, de la mas reciente a la mas antigua, con el hash de la version inmediatamente anterior:
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "file_id": "uuid",
+      "version_number": 2,
+      "sha256": "64 caracteres hex",
+      "size_bytes": 12345,
+      "created_by": "local_user",
+      "created_at": "2026-12-16T09:00:00Z",
+      "is_current": true,
+      "previous_sha256": "64 caracteres hex de v1",
+      "hash_changed": true
+    },
+    {
+      "id": "uuid",
+      "file_id": "uuid",
+      "version_number": 1,
+      "sha256": "64 caracteres hex de v1",
+      "size_bytes": 10000,
+      "created_by": "local_user",
+      "created_at": "2026-12-15T10:00:00Z",
+      "is_current": false,
+      "previous_sha256": null,
+      "hash_changed": null
+    }
+  ],
+  "total": 2,
+  "current_version": 2
+}
+```
+
+`previous_sha256` y `hash_changed` son `null` para la version inicial. Responde `404 not_found` si el archivo no existe.
+
+### POST `/api/v1/files/{file_id}/versions`
+
+Agrega una nueva version del archivo (`multipart/form-data`, campo `file`) sin sobrescribir las anteriores. Respeta las mismas validaciones de extension, tamano y contenido que la carga inicial y conserva el `id` del archivo.
+
+- La extension debe coincidir con la del archivo (`415` si no es `.dxf`, `422` si cambia la extension).
+- El contenido debe ser distinto de la version actual por SHA-256 (`409 conflict` si es identico).
+- No se permite si hay tareas activas (`409` con `active_tasks`).
+- La version 1 conserva `originals/<file_id>.dxf` y `working/<file_id>.dxf`; las versiones `n >= 2` se guardan en `originals/<file_id>.v<n>.dxf` y `working/<file_id>.v<n>.dxf`. Se actualiza el manifiesto con `previous_sha256` y `version_created_at` y se registra la version en `file_versions` y la auditoria `file.version_created`.
+
+Responde `201` con el mismo contrato `FileRead` de la carga inicial, con `version` y `sha256` actualizados.
+
 ### DELETE `/api/v1/files/{file_id}`
 
-Elimina el archivo y sus copias locales (`originals/`, `working/`, manifiesto) y audita `file.deleted`. El historial de tareas y los reportes se conservan con `file_id: null` en `TaskResponse` y en el resultado persistido. Responde `204` sin cuerpo; `409 conflict` si el archivo tiene tareas activas.
+Elimina el archivo, todas sus versiones, todas las copias locales (`originals/`, `working/` de cada version y el manifiesto) y audita `file.deleted`. El historial de tareas y los reportes se conservan con `file_id: null` en `TaskResponse` y en el resultado persistido. Responde `204` sin cuerpo; `409 conflict` si el archivo tiene tareas activas.
 
 ### POST `/api/v1/files/{file_id}/analyze`
 
-Encola el analisis de la copia de trabajo (`working/<file_id>.dxf`) en modo **solo lectura** y responde de inmediato. Nunca modifica el original. El analisis se ejecuta en segundo plano en una cola en proceso (`ANALYSIS_MAX_WORKERS`, 2 por defecto; ADR-0007).
+Encola el analisis de la copia de trabajo de la version vigente (`working/<file_id>.dxf` o `working/<file_id>.v<n>.dxf`) en modo **solo lectura** y responde de inmediato. Nunca modifica el original. La tarea registra en `input_data` el `file_version` y el `file_sha256` usados, de modo que la vista previa geometrica de analisis antiguos sigue leyendo la version que analizaron. El analisis se ejecuta en segundo plano en una cola en proceso (`ANALYSIS_MAX_WORKERS`, 2 por defecto; ADR-0007).
 
 Cuerpo opcional (`application/json`); todos los campos tienen default `true`:
 

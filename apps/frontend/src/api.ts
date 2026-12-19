@@ -6,6 +6,7 @@ import type {
   ChatPayload,
   ChatReply,
   CreateProjectPayload,
+  FileVersionList,
   GeometryPreview,
   Paginated,
   Project,
@@ -154,6 +155,19 @@ export const api = {
     const body = new FormData();
     body.append("file", file);
     return request(`/projects/${encodeURIComponent(projectId)}/files`, {
+      method: "POST",
+      body,
+    });
+  },
+
+  listFileVersions(fileId: string): Promise<FileVersionList> {
+    return request(`/files/${encodeURIComponent(fileId)}/versions`);
+  },
+
+  uploadFileVersion(fileId: string, file: File): Promise<StoredFile> {
+    const body = new FormData();
+    body.append("file", file);
+    return request(`/files/${encodeURIComponent(fileId)}/versions`, {
       method: "POST",
       body,
     });

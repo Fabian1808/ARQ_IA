@@ -167,7 +167,7 @@ OpenCode las descubre automaticamente; tambien sirven como guia si trabajas con 
 - Salud: `GET http://127.0.0.1:8000/api/v1/health`
 - Estado de IA: `GET http://127.0.0.1:8000/api/v1/ai/status`
 - Documentacion interactiva: `http://127.0.0.1:8000/docs`
-- Verificacion completa: `.\scripts\check.ps1` (133 pruebas backend + 24 frontend, Ruff, mypy, typecheck y build)
+- Verificacion completa: `.\scripts\check.ps1` (140 pruebas backend + 25 frontend, Ruff, mypy, typecheck y build)
 - Verificacion E2E opcional: `.\scripts\check.ps1 -WithE2E` (compila y ejecuta Playwright contra un servidor aislado)
 - Backend manual: `pytest`, `ruff check .`, `mypy .`
 - Frontend manual: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run build` (incluye presupuesto de bundle), `npm run test:e2e`
@@ -175,7 +175,7 @@ OpenCode las descubre automaticamente; tambien sirven como guia si trabajas con 
 
 El prototipo del Dia 10 ya permite crear proyectos, cargar y analizar DXF (analisis asincrono con progreso y cancelacion), revisar areas/perimetros/advertencias/inventario, descargar reportes JSON/CSV/XLSX y conversar con el asistente local (ver `CHANGELOG.md` y `docs/development/FRONTEND.md`).
 
-La auditoria del 2026-12-15 identifica las brechas para convertirlo en una herramienta sostenible (CI, analisis asincrono, backups, paginacion, E2E y seguridad) y prioriza el trabajo en `docs/audit/2026-12-15-product-and-engineering-audit.md`. El avance del 2026-12-16 (acceso local seguro, readiness, request ID, limites y frontend resiliente) se resume en `docs/audit/2026-12-16-robustness-pass.md`; el analisis DXF asincrono con polling y cancelacion se documento en el ADR-0007, las pruebas E2E/contrato de tipos en el ADR-0008, la retencion y deduplicacion en el ADR-0009, el lint/presupuesto en el ADR-0010, la accesibilidad axe en el ADR-0011, la validacion con PostgreSQL en CI en el ADR-0012, el visor geometrico 2D de solo lectura en el ADR-0013, el CRUD de proyectos, archivos y reportes en el ADR-0014 y la consulta de auditoria por proyecto en el ADR-0015; el benchmark sintetico de rendimiento esta en el ADR-0016 y `docs/development/BENCHMARKS.md`.
+La auditoria del 2026-12-15 identifica las brechas para convertirlo en una herramienta sostenible (CI, analisis asincrono, backups, paginacion, E2E y seguridad) y prioriza el trabajo en `docs/audit/2026-12-15-product-and-engineering-audit.md`. El avance del 2026-12-16 (acceso local seguro, readiness, request ID, limites y frontend resiliente) se resume en `docs/audit/2026-12-16-robustness-pass.md`; el analisis DXF asincrono con polling y cancelacion se documento en el ADR-0007, las pruebas E2E/contrato de tipos en el ADR-0008, la retencion y deduplicacion en el ADR-0009, el lint/presupuesto en el ADR-0010, la accesibilidad axe en el ADR-0011, la validacion con PostgreSQL en CI en el ADR-0012, el visor geometrico 2D de solo lectura en el ADR-0013, el CRUD de proyectos, archivos y reportes en el ADR-0014, la consulta de auditoria por proyecto en el ADR-0015, el benchmark sintetico de rendimiento en el ADR-0016 y `docs/development/BENCHMARKS.md`, y el versionado de archivos con historial y comparacion de hashes en el ADR-0017.
 
 ### Acceso local y exposicion en red
 

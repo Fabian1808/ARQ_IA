@@ -40,7 +40,7 @@ Notas sobre fixtures:
 
 ## 3. Pruebas unitarias y de integracion implementadas (Fase 1, Dias 6-10 + refuerzo 2026-12-16)
 
-Estado actual: **133 pruebas backend aprobadas** (`pytest`, mas 2 opt-in omitidas por defecto: Ollama real y PostgreSQL), **24 pruebas frontend** (`Vitest`) y **1 flujo E2E** (`Playwright`). El backend incluye pruebas de geometria, integracion de analisis/reportes, analisis asincrono con progreso y cancelacion, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor, respaldo/restauracion, retencion/limpieza con deduplicacion por hash, CRUD de proyectos/archivos/reportes, consulta de auditoria y contrato de tipos con la interfaz. El frontend suma pruebas de historial de chat, navegacion de pestanas, paginacion incremental, `ErrorBoundary`, polling de tareas, cancelacion, visor geometrico 2D, edicion/eliminacion y auditoria; Playwright valida el flujo de aceptacion en navegador real contra el build servido por FastAPI, el visor SVG con alternancia de capas, la navegacion por teclado y la accesibilidad con axe (WCAG 2.1 A/AA).
+Estado actual: **140 pruebas backend aprobadas** (`pytest`, mas 2 opt-in omitidas por defecto: Ollama real y PostgreSQL), **25 pruebas frontend** (`Vitest`) y **1 flujo E2E** (`Playwright`). El backend incluye pruebas de geometria, integracion de analisis/reportes, analisis asincrono con progreso y cancelacion, asistente IA, acceso local/token, readiness, request ID, recuperacion de tareas, limites de analisis, alias de proveedor, respaldo/restauracion, retencion/limpieza con deduplicacion por hash, CRUD de proyectos/archivos/reportes, versionado de archivos, consulta de auditoria y contrato de tipos con la interfaz. El frontend suma pruebas de historial de chat, navegacion de pestanas, paginacion incremental, `ErrorBoundary`, polling de tareas, cancelacion, visor geometrico 2D, edicion/eliminacion, versionado y auditoria; Playwright valida el flujo de aceptacion en navegador real contra el build servido por FastAPI, el visor SVG con alternancia de capas, la carga de una nueva version, la navegacion por teclado y la accesibilidad con axe (WCAG 2.1 A/AA).
 
 Cobertura funcional:
 
@@ -71,6 +71,7 @@ Cobertura funcional:
 - CRUD (`apps/backend/tests/test_crud.py`): edicion y archivado de proyecto con manifiesto y auditoria; eliminacion de proyecto con limpieza del directorio y `409` ante tareas activas; eliminacion de archivo conservando tareas/reportes con `file_id: null` y `409` ante tareas activas; eliminacion de reporte con limpieza de archivos y de la referencia en la tarea. En frontend, `App.test.tsx` cubre edicion/archivo y eliminaciones con confirmacion.
 - Auditoria (`apps/backend/tests/test_audit.py`): consulta de eventos del flujo completo, aislamiento entre proyectos, filtros por `action` y `entity_type`, paginacion, `404` y `422`. En frontend, `App.test.tsx` cubre la pestana `Auditoria` y su paginacion; el E2E la incluye en teclado y axe.
 - Benchmark (`apps/backend/tests/test_benchmark.py`): generacion sintetica de DXF, conteo de contornos/vertices validos, salida JSON de la CLI y rechazo de tamanos no positivos; resultados y objetivos en `docs/development/BENCHMARKS.md`.
+- Versionado (`apps/backend/tests/test_file_versions.py`): nueva version con historial, manifiesto, hashes comparados y auditoria `file.version_created`; el analisis y la vista previa usan la version de cada tarea (un analisis antiguo sigue mostrando la v1 tras cargar v2); rechazo con `409` por hash identico o tareas activas, `415`/`422` por extension o DXF invalido, `404` en archivo inexistente y limpieza de todas las versiones al eliminar. En frontend, `App.test.tsx` cubre el historial y la carga de una revision, y el E2E carga una segunda version y ejecuta axe sobre el workspace actualizado.
 
 ### Visor geometrico 2D
 
@@ -124,7 +125,8 @@ Las pruebas usan `fetch` falso, por lo que son deterministas y no requieren back
 - Crea un proyecto desde la interfaz, carga `tests/fixtures/dxf/fx01_rect_closed_m.dxf` y espera el analisis asincrono.
 - Comprueba 20 m², 18 m y ausencia de advertencias.
 - Descarga el reporte XLSX y verifica la extension.
-- Ejecuta axe con WCAG 2.1 A/AA en inicio, workspace con analisis, Reportes y Asistente, exigiendo cero violaciones.
+- Carga una nueva version del archivo desde el historial, comprueba la comparacion de hashes y la marca de version actual/anterior, y ejecuta axe sobre el workspace actualizado.
+- Ejecuta axe con WCAG 2.1 A/AA en inicio, workspace con analisis, workspace con versiones, Reportes y Asistente, exigiendo cero violaciones.
 - Recorre el `tablist` con flechas, Home y End comprobando `aria-selected` y foco en la pestana activa.
 - Recarga la pagina, recupera la actividad y vuelve a abrir el resultado del analisis.
 

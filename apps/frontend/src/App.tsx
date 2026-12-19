@@ -15,6 +15,7 @@ import type {
   Analysis,
   AuditEvent,
   CreateProjectPayload,
+  FileVersion,
   Project,
   Report,
   StoredFile,
@@ -48,6 +49,9 @@ export function App() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
 
   const [files, setFiles] = useState<StoredFile[]>([]);
+  const [fileVersions, setFileVersions] = useState<FileVersion[]>([]);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [versionsRefresh, setVersionsRefresh] = useState(0);
   const [tasks, setTasks] = useState<TaskListItem[]>([]);
   const [tasksTotal, setTasksTotal] = useState(0);
   const [reports, setReports] = useState<Report[]>([]);
@@ -261,6 +265,39 @@ export function App() {
   }, [tab, selectedProjectId, refreshAudit]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
+  /* eslint-disable react-hooks/set-state-in-effect -- carga de versiones al seleccionar archivo */
+  useEffect(() => {
+    if (!selectedFileId) {
+      setFileVersions([]);
+      setVersionsLoading(false);
+      return;
+    }
+    let active = true;
+    setVersionsLoading(true);
+    api
+      .listFileVersions(selectedFileId)
+      .then((result) => {
+        if (active) {
+          setFileVersions(result.items);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setFileVersions([]);
+          showError(error, "No se pudo cargar el historial de versiones");
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setVersionsLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedFileId, versionsRefresh, showError]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
   const selectProject = (projectId: string) => {
     setNotice(null);
     setSelectedProjectId(projectId);
@@ -343,6 +380,27 @@ export function App() {
       return true;
     } catch (error) {
       showError(error, "No se pudo eliminar el archivo");
+      return false;
+    }
+  };
+
+  const uploadFileVersion = async (fileId: string, file: File): Promise<boolean> => {
+    if (!selectedProjectId) {
+      return false;
+    }
+    setNotice(null);
+    try {
+      const updated = await api.uploadFileVersion(fileId, file);
+      await refreshActivity(selectedProjectId);
+      setVersionsRefresh((current) => current + 1);
+      setNotice({
+        kind: "success",
+        title: "Nueva version cargada",
+        message: `"${updated.filename}" ahora es la version ${updated.version} con SHA-256 ${updated.sha256.slice(0, 12)}…`,
+      });
+      return true;
+    } catch (error) {
+      showError(error, "No se pudo cargar la nueva version");
       return false;
     }
   };
@@ -688,6 +746,8 @@ export function App() {
                   <FileWorkspace
                     files={files}
                     selectedFileId={selectedFileId}
+                    versions={fileVersions}
+                    versionsLoading={versionsLoading}
                     analysis={analysis}
                     analysisLoading={analysisLoading}
                     uploading={uploading}
@@ -697,6 +757,7 @@ export function App() {
                     activeTaskId={activeTaskId}
                     onLoadMoreTasks={loadMoreTasks}
                     onUpload={uploadFile}
+                    onUploadVersion={uploadFileVersion}
                     onSelectFile={selectFile}
                     onDeleteFile={deleteFile}
                     onAnalyze={(fileId) => runAnalysis(selectedProject.id, fileId)}
