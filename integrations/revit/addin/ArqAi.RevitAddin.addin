@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Command">
+    <Name>ARQ-AI - Extraer datos BIM (solo lectura)</Name>
+    <Assembly>ArqAi.RevitAddin.dll</Assembly>
+    <AddInId>9B63E2A1-4F7C-4D89-B2E0-5E1B0B4C7A11</AddInId>
+    <FullClassName>ArqAi.RevitAddin.ExtractCommand</FullClassName>
+    <Text>ARQ-AI: Exportar habitaciones, puertas y ventanas</Text>
+    <Description>Extrae habitaciones, puertas, ventanas y parametros vacios a JSON y CSV sin modificar el modelo Revit.</Description>
+    <VendorId>ARQAI</VendorId>
+    <VendorDescription>ARQ-AI - Asistente tecnico y educativo de Arquitectura</VendorDescription>
+  </AddIn>
+</RevitAddIns>

@@ -22,9 +22,9 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 | 0. Requisitos y entorno | Completada |
 | 1. Backend e IA | Completada: API, proyectos, archivos, analisis DXF asincrono, geometria, reportes, asistente IA local, interfaz web y cierre de la auditoria P0/P1/P2 (salvo `LICENSE` y mejoras opcionales) |
 | 2. CAD/DXF | Base completada: inventario, geometria determinista, visor 2D, versionado y reportes; pendiente ampliar la regresion con planos reales anonimizados |
-| 3. AutoLISP | Pendiente (fase futura) |
-| 4. Revit | Pendiente (fase futura) |
-| 5. SketchUp | Pendiente (fase futura) |
+| 3. AutoLISP | Base implementada (`integrations/autocad/autolisp/arqai_tools.lsp`, 8 comandos de solo lectura); pendiente probar dentro de AutoCAD en Windows |
+| 4. Revit | Base implementada (`integrations/revit/addin/`, complemento C# `ReadOnly`); pendiente compilar y probar con Revit SDK en Windows |
+| 5. SketchUp | Base implementada (`integrations/sketchup/extension/`, extension Ruby + `scripts/package_sketchup.py`); pendiente probar dentro de SketchUp en Windows |
 | 6. MEP | Pendiente (fase futura) |
 | 7. RAG y normativa | Pendiente (fase futura) |
 | 8. Integracion y calidad | En curso: CI (backend, frontend, E2E y PostgreSQL), lint, formato, axe y verificacion local; pendiente validar el job PostgreSQL en GitHub Actions y ampliar cobertura/regresion |
@@ -191,7 +191,7 @@ OpenCode las descubre automaticamente; tambien sirven como guia si trabajas con 
 - Salud: `GET http://127.0.0.1:8000/api/v1/health`
 - Estado de IA: `GET http://127.0.0.1:8000/api/v1/ai/status`
 - Documentacion interactiva: `http://127.0.0.1:8000/docs`
-- Verificacion completa: `.\scripts\check.ps1` (148 pruebas backend + 32 frontend, Ruff, mypy, typecheck y build)
+- Verificacion completa: `.\scripts\check.ps1` (151 pruebas backend + 32 frontend, Ruff, mypy, typecheck y build)
 - Verificacion E2E opcional: `.\scripts\check.ps1 -WithE2E` (compila y ejecuta Playwright contra un servidor aislado)
 - Backend manual: `pytest`, `ruff check .`, `mypy .`
 - Frontend manual: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run build` (incluye presupuesto de bundle), `npm run test:e2e`
@@ -223,7 +223,7 @@ El flujo MVP local está completo y verificado; los pasos que quedan son decisio
 1. **Decisión del propietario:** definir `LICENSE` (académico/privado) y validar el job `postgres` de CI en GitHub Actions (en local no hay PostgreSQL ni Docker).
 2. **Producto y facilidad de uso:** instalador/ejecutable para usuarios no técnicos (sin Python/Node), zoom/pan/selección en el visor 2D y respaldos automáticos programados. *(El botón «crear proyecto de ejemplo», los lanzadores `.bat` de doble clic y la guía en `docs/user/GUIA_WINDOWS.md` ya están implementados.)*
 3. **Calidad y operación:** regresión con planos reales anonimizados, medición de cobertura (`pytest-cov`/`vitest --coverage`), cola de análisis persistente si se requiere multiproceso y manejo de `API_TOKEN` en la interfaz si se habilita acceso remoto.
-4. **Fases futuras:** integraciones AutoLISP/AutoCAD (fase 3), Revit (fase 4), SketchUp (fase 5), MEP (fase 6) y RAG/normativa con fuentes trazables (fase 7).
+4. **Fases futuras y validacion en escritorio:** validar en Windows dentro de AutoCAD, Revit y SketchUp las bases ya creadas en `integrations/` (AutoLISP, complemento C# y extension Ruby `.rbz`); desarrollar MEP (fase 6) y RAG/normativa con fuentes trazables (fase 7).
 
 ## Convenciones
 

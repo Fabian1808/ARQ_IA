@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ARQ-AI - SketchUp</title>
+    <style>
+      body {
+        font-family: "Segoe UI", Arial, sans-serif;
+        margin: 0;
+        padding: 16px;
+        background: #f5f7fa;
+        color: #172133;
+      }
+      header {
+        background: #172133;
+        color: #fff;
+        padding: 12px 14px;
+        border-radius: 6px;
+        margin-bottom: 14px;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 16px;
+      }
+      header p {
+        margin: 4px 0 0;
+        font-size: 12px;
+        color: #c7d2e5;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      button {
+        background: #1d4ed8;
+        color: #fff;
+        border: 0;
+        padding: 7px 12px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+      button.secondary {
+        background: #e2e8f0;
+        color: #172133;
+      }
+      .card {
+        background: #fff;
+        border: 1px solid #d7deea;
+        border-radius: 6px;
+        padding: 12px;
+        margin-bottom: 12px;
+      }
+      .card h2 {
+        margin: 0 0 8px;
+        font-size: 13px;
+      }
+      pre {
+        background: #f1f5f9;
+        padding: 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        overflow: auto;
+        max-height: 220px;
+        margin: 0;
+        white-space: pre-wrap;
+      }
+      .note {
+        font-size: 11px;
+        color: #475569;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>ARQ-AI · SketchUp</h1>
+      <p>Inspeccion de solo lectura · No modifica el modelo salvo copias con confirmacion</p>
+    </header>
+
+    <div class="actions">
+      <button type="button" id="btn-model">Leer modelo</button>
+      <button type="button" id="btn-selection" class="secondary">Leer seleccion</button>
+      <button type="button" id="btn-json" class="secondary">Exportar JSON</button>
+      <button type="button" id="btn-csv" class="secondary">Exportar CSV</button>
+      <button type="button" id="btn-array" class="secondary">Copias repetitivas</button>
+    </div>
+
+    <div class="card">
+      <h2>Resultado</h2>
+      <pre id="output">Pulsa "Leer modelo" o "Leer seleccion" para inspeccionar el archivo actual.</pre>
+    </div>
+
+    <p class="note">
+      Aviso: ARQ-AI lee las unidades configuradas en SketchUp (Window -&gt; Model Info -&gt; Units).
+      No certifica normativa ni reemplaza revision profesional.
+    </p>
+
+    <script>
+      function callRuby(action) {
+        if (window.sketchup && typeof window.sketchup[action] === "function") {
+          window.sketchup[action]();
+        }
+      }
+      window.arqaiRender = function (payload) {
+        document.getElementById("output").textContent = JSON.stringify(payload, null, 2);
+      };
+      document.getElementById("btn-model").addEventListener("click", function () { callRuby("inspect_model"); });
+      document.getElementById("btn-selection").addEventListener("click", function () { callRuby("inspect_selection"); });
+      document.getElementById("btn-json").addEventListener("click", function () { callRuby("export_json"); });
+      document.getElementById("btn-csv").addEventListener("click", function () { callRuby("export_csv"); });
+      document.getElementById("btn-array").addEventListener("click", function () { callRuby("run_array"); });
+    </script>
+  </body>
+</html>

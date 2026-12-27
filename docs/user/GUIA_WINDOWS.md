@@ -97,7 +97,19 @@ Antes de una entrega importante:
 
 ---
 
-## 7. Solucion de problemas frecuentes
+## 7. Integraciones con AutoCAD, Revit y SketchUp (opcional)
+
+Si en tu curso usas AutoCAD, Revit o SketchUp, el repositorio ya incluye una primera version de cada integracion (siempre de solo lectura sobre tus modelos):
+
+- **AutoCAD (AutoLISP):** carga `integrations\autocad\autolisp\arqai_tools.lsp` con `APPLOAD` para usar `ARQ-INFO`, `ARQ-LAYERS`, `ARQ-AREAS`, `ARQ-ROOMS`, `ARQ-OPEN`, `ARQ-DUP`, `ARQ-EXPORT` y `ARQ-REPORT`. Guia: [`integrations/autocad/autolisp/README.md`](../../integrations/autocad/autolisp/README.md).
+- **Revit (C#):** compila `integrations\revit\addin\` con `dotnet build` y copialo en `%APPDATA%\Autodesk\Revit\Addins\<AÑO>\` para exportar habitaciones, puertas, ventanas y parametros vacios a JSON/CSV. Guia: [`integrations/revit/addin/README.md`](../../integrations/revit/addin/README.md).
+- **SketchUp (Ruby):** genera el instalador con `python scripts\package_sketchup.py` (crea `dist\arq_ai.rbz`) e instalalo desde *Window -> Extension Manager*. Guia: [`integrations/sketchup/extension/README.md`](../../integrations/sketchup/extension/README.md).
+
+> Prueba siempre estas integraciones primero sobre una **copia** de tu archivo `.dwg`, `.rvt` o `.skp`.
+
+---
+
+## 8. Solucion de problemas frecuentes
 
 | Problema | Que hacer |
 | --- | --- |

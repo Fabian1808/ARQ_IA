@@ -16,6 +16,11 @@
 *.ps1 text eol=crlf
 *.bat text eol=crlf
 *.cmd text eol=crlf
+*.lsp text eol=crlf
+*.cs text eol=lf
+*.csproj text eol=lf
+*.addin text eol=lf
+*.rb text eol=lf
 
 # Los fixtures DXF y los binarios no se convierten: sus hashes estan congelados.
 *.dxf -text

@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido (2026-12-26 - Bases de integraciones AutoLISP, Revit y SketchUp)
+
+- **AutoLISP (Fase 3 base):** nuevo `integrations/autocad/autolisp/arqai_tools.lsp` (ASCII + CRLF) con los 8 comandos de solo lectura del plan maestro (`ARQ-INFO`, `ARQ-LAYERS`, `ARQ-AREAS`, `ARQ-ROOMS`, `ARQ-OPEN`, `ARQ-DUP`, `ARQ-EXPORT`, `ARQ-REPORT`), respeto estricto a `$INSUNITS`, deteccion de arcos (*bulges*) y guia `integrations/autocad/autolisp/README.md`.
+- **Revit (Fase 4 base):** nuevo complemento C# en `integrations/revit/addin/` (`ArqAi.RevitAddin.csproj`, `.addin`, `Models.cs`, `RevitModelExtractor.cs`, `Exporters.cs`, `ExtractCommand.cs`, `README.md`) con `TransactionMode.ReadOnly`, soporte `net48` (Revit 2023/2024) y `net8.0-windows` (Revit 2025/2026), extraccion de habitaciones, puertas, ventanas, parametros vacios y exportacion JSON/CSV sin dependencias NuGet.
+- **SketchUp (Fase 5 base):** nueva extension Ruby en `integrations/sketchup/extension/` (`arq_ai.rb`, `main.rb`, `extractor.rb`, `exporter.rb`, `array_tool.rb`, `dialog.html`, `README.md`) con menu ARQ-AI, panel offline `HtmlDialog`, lectura de seleccion/grupos/componentes/dimensiones en unidades del modelo, exportacion JSON/CSV y colocacion controlada de copias con limite de 200 y soporte `Ctrl+Z`. Incluye `scripts/package_sketchup.py` para generar `dist/arq_ai.rbz`.
+- **Pruebas y verificacion:** 3 pruebas estaticas/contractuales en `apps/backend/tests/test_integrations_assets.py` (parentesis/llaves balanceadas, XML valido, `ReadOnly`, ausencia de comandos destructivos/inseguros, unidades explicitas y empaquetado `.rbz`). `pytest` 151 aprobadas (+2 opt-in omitidas), `ruff` y `mypy` (91 archivos) en verde. *(No probadas dentro de AutoCAD, Revit ni SketchUp reales en este entorno Linux; requieren validacion en Windows.)*
+- **Documentacion:** actualizados `integrations/README.md`, `README.md`, `AGENTS.md`, `docs/user/GUIA_WINDOWS.md`, `.gitattributes` y `CHANGELOG.md`.
+
 ### Añadido y mejorado (2026-12-26 - Facilidad de uso en Windows y proyecto de ejemplo)
 
 - **Lanzadores de doble clic para Windows:** `Iniciar ARQ-AI.bat` (via `scripts/start.ps1`) prepara el entorno en la primera ejecucion (`scripts/setup.ps1`), compila `apps/frontend/dist` si falta o hay cambios nuevos, aplica migraciones Alembic, evita conflictos si ya esta abierto en `:8000`, verifica Ollama de forma opcional y abre `http://127.0.0.1:8000/app/` en el navegador. `Respaldar ARQ-AI.bat` ejecuta un respaldo verificable en `backups/`. Ambos `.bat` y `scripts/start.ps1` se normalizan con CRLF (`.gitattributes`).
