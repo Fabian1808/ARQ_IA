@@ -6,7 +6,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.analysis import TaskResponse
 from app.schemas.common import ensure_utc
+from app.schemas.file import FileRead
 
 
 class ProjectCreate(BaseModel):
@@ -94,3 +96,10 @@ class ProjectListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class DemoProjectResponse(BaseModel):
+    project: ProjectRead
+    file: FileRead
+    task: TaskResponse
+    reused: bool

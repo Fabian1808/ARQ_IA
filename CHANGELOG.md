@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [No publicado]
 
+### Añadido y mejorado (2026-12-26 - Facilidad de uso en Windows y proyecto de ejemplo)
+
+- **Lanzadores de doble clic para Windows:** `Iniciar ARQ-AI.bat` (via `scripts/start.ps1`) prepara el entorno en la primera ejecucion (`scripts/setup.ps1`), compila `apps/frontend/dist` si falta o hay cambios nuevos, aplica migraciones Alembic, evita conflictos si ya esta abierto en `:8000`, verifica Ollama de forma opcional y abre `http://127.0.0.1:8000/app/` en el navegador. `Respaldar ARQ-AI.bat` ejecuta un respaldo verificable en `backups/`. Ambos `.bat` y `scripts/start.ps1` se normalizan con CRLF (`.gitattributes`).
+- **Mensajes de requisitos en `setup.ps1`:** indican URLs oficiales (`python.org` marcando *Add python.exe to PATH* y `nodejs.org` LTS) cuando falta Python 3.12+ o `npm`.
+- **Proyecto de ejemplo desde la interfaz:** nuevo endpoint `POST /api/v1/projects/demo` (`DemoProjectResponse`) que crea o reutiliza `Proyecto de ejemplo (FX-01)` con `fx01_rect_closed_m.dxf` (solo lectura, sin tocar el fixture ni duplicar copias) y encola o reutiliza el analisis DXF; audita `project.demo_requested`. La pantalla inicial y el estado vacio del panel lateral incluyen el boton «Crear proyecto de ejemplo (FX-01)».
+- **Guia de usuario final para Windows:** nuevo `docs/user/GUIA_WINDOWS.md` con instalacion unica, arranque por doble clic, primer analisis, versionado, Ollama opcional, respaldo y solucion de problemas frecuentes.
+- **Pruebas:** 2 pruebas backend en `test_demo_project.py` + contrato Pydantic/OpenAPI ampliado en `test_frontend_contract.py` (148 backend aprobadas + 2 opt-in omitidas), y 2 pruebas Vitest nuevas (32 frontend en total); `ruff`, `mypy`, ESLint, Prettier, `tsc` y build con presupuesto en verde.
+
 ### Documentacion (2026-12-19 - Actualizacion de README y estado de avances)
 
 - **README:** se actualizan el estado por fases, la seccion "Que incluye hoy", la lista de documentacion (incluye bitacora de robustez y ADR-0001 a ADR-0019) y una seccion "Próximos pasos" que distingue decisiones del propietario, mejoras opcionales y fases futuras.

@@ -2,7 +2,7 @@
 
 **Version:** 0.7 · **Fecha:** 2026-12-19\
 **Stack:** React 19 + TypeScript 5.9 + Vite 8\
-**Pruebas:** Vitest 5 + jsdom + Testing Library (30 pruebas) y Playwright E2E (1 flujo)\
+**Pruebas:** Vitest 5 + jsdom + Testing Library (32 pruebas) y Playwright E2E (1 flujo)\
 **Calidad:** ESLint 10 + Prettier 3 y presupuesto de bundle en el build\
 **Accesibilidad:** `@axe-core/playwright` (WCAG 2.1 A/AA) en el flujo E2E
 
@@ -67,7 +67,7 @@ npm run lint       # ESLint (flat config, TS, React Hooks/Refresh)
 npm run format     # Prettier --write
 npm run format:check  # verifica formato sin modificar
 npm run typecheck  # tsc --noEmit
-npm test           # Vitest, 30 pruebas
+npm test           # Vitest, 32 pruebas
 npm run build      # typecheck + build en dist/ + presupuesto de bundle
 npm run bundle:check  # valida dist/assets contra el presupuesto gzip
 npm run preview    # vista previa del build
@@ -111,7 +111,7 @@ FastAPI monta `apps/frontend/dist` en `/app/` y redirige `/` a `/app/`. El build
 
 ## 5. Flujos cubiertos
 
-1. **Proyecto:** listado, creacion con nombre/descripcion/disciplinas y seleccion. `ProjectHeader` permite editar metadatos, archivar/reactivar y eliminar con confirmacion; el sidebar marca los proyectos archivados. Al cambiar de proyecto se cargan archivos, tareas y reportes.
+1. **Proyecto:** listado, creacion con nombre/descripcion/disciplinas, boton "Crear proyecto de ejemplo (FX-01)" en el estado vacio (`POST /projects/demo`) y seleccion. `ProjectHeader` permite editar metadatos, archivar/reactivar y eliminar con confirmacion; el sidebar marca los proyectos archivados. Al cambiar de proyecto se cargan archivos, tareas y reportes.
 2. **Carga DXF y versiones:** validacion de extension en cliente y servidor; se muestra tamano, version y SHA-256. La tarjeta de carga acepta el selector o arrastrar y soltar un `.dxf` (con aviso textual mientras se arrastra). Tras cargar, se ejecuta el analisis automaticamente. Al seleccionar un archivo se consulta `GET /files/{id}/versions` y se muestra el historial (version actual/anterior, tamano, fecha, SHA-256, autor y comparacion con la version previa). "Cargar nueva version" sube otro `.dxf` con `POST /files/{id}/versions`, refresca archivos, tareas y versiones y no lanza el analisis automaticamente. Cada version conserva su original y su copia de trabajo.
 3. **Analisis:** tras cargar el DXF se envia `POST /files/{id}/analyze` (respuesta `202` con tarea `pending`); la interfaz consulta `GET /tasks/{id}` cada 400 ms hasta un estado terminal, muestra la etapa (`progress`) con barra de progreso y permite cancelar con `POST /tasks/{id}/cancel`. Si el analisis termina, muestra resumen (polilineas, validas, abiertas, invalidas, advertencias, entidades, capas, textos), fuente, unidades `$INSUNITS`, version DXF, tolerancia, tabla de areas/perimetros en unidades del dibujo y en m²/m cuando se conocen, advertencias e inventario. El inventario de capas incluye las capas usadas por entidades aunque falten en la tabla `LAYER` del DXF; se marcan como "capa implicita" para distinguirlas de las definidas. Los estados `failed` y `cancelled` se muestran con aviso y sin resultados. Para analisis completados se muestra el visor geometrico 2D de solo lectura (`GET /tasks/{id}/geometry`) con contornos SVG por capa, casillas para ocultar capas, handles opcionales, aviso de truncado y reintento ante error. La seccion desplegable "Como leer este resultado" resume el alcance del area geometrica, las unidades `$INSUNITS`, la tolerancia y un glosario de los codigos de advertencia presentes (`warningHelp.ts`).
 4. **Reportes y eliminacion:** descarga directa JSON/CSV/XLSX desde el resultado y listado paginado del proyecto; archivos y reportes se eliminan con confirmacion y refresco de la actividad (el historial de analisis se conserva al eliminar un archivo).

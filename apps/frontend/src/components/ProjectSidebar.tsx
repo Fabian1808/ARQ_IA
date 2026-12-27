@@ -17,6 +17,8 @@ interface ProjectSidebarProps {
   onClearFilters: () => void;
   onSelect: (projectId: string) => void;
   onCreate: (payload: CreateProjectPayload) => Promise<void>;
+  onCreateDemo: () => Promise<void>;
+  demoLoading: boolean;
 }
 
 export function ProjectSidebar({
@@ -31,6 +33,8 @@ export function ProjectSidebar({
   onClearFilters,
   onSelect,
   onCreate,
+  onCreateDemo,
+  demoLoading,
 }: ProjectSidebarProps) {
   const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState("");
@@ -180,6 +184,14 @@ export function ProjectSidebar({
             <>
               <p>No hay proyectos todavia.</p>
               <p className="muted">Cree uno para cargar y analizar un DXF.</p>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => void onCreateDemo()}
+                disabled={demoLoading}
+              >
+                {demoLoading ? "Preparando ejemplo…" : "Crear proyecto de ejemplo"}
+              </button>
             </>
           )}
         </div>

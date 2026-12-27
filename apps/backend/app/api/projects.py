@@ -6,16 +6,19 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Query, Response, UploadFile, status
 
-from app.api.deps import AppSettings, DbSession, Storage
+from app.api.deps import AnalysisRunnerDep, AppSettings, DbSession, Storage
 from app.schemas.audit import AuditEventRead, AuditListResponse
 from app.schemas.file import FileListResponse, FileRead
 from app.schemas.project import (
+    DemoProjectResponse,
     ProjectCreate,
     ProjectListResponse,
     ProjectRead,
     ProjectUpdate,
 )
+from app.services.analysis import task_response
 from app.services.audit import list_project_audit
+from app.services.demo import create_demo_project
 from app.services.files import list_project_files, to_file_read, upload_file
 from app.services.projects import (
     create_project,
@@ -34,6 +37,23 @@ def create_project_endpoint(
 ) -> ProjectRead:
     project = create_project(db, storage, payload)
     return ProjectRead.model_validate(project)
+
+
+@router.post("/demo", response_model=DemoProjectResponse, status_code=status.HTTP_201_CREATED)
+def create_demo_project_endpoint(
+    db: DbSession,
+    storage: Storage,
+    settings: AppSettings,
+    runner: AnalysisRunnerDep,
+) -> DemoProjectResponse:
+    """Crea o reutiliza el proyecto de ejemplo con el DXF de referencia FX-01."""
+    project, record, task, reused = create_demo_project(db, storage, settings, runner)
+    return DemoProjectResponse(
+        project=ProjectRead.model_validate(project),
+        file=to_file_read(record),
+        task=task_response(task),
+        reused=reused,
+    )
 
 
 @router.get("", response_model=ProjectListResponse)

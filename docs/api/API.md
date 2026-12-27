@@ -83,6 +83,12 @@ Cuerpo:
 
 Respuesta 201: recurso `Project` con `id`, `name`, `description`, `disciplines`, `status`, `created_at`, `updated_at`.
 
+### POST `/api/v1/projects/demo`
+
+Crea o reutiliza el proyecto de demostracion `Proyecto de ejemplo (FX-01)` con el fixture `fx01_rect_closed_m.dxf` (rectangulo cerrado de `5 x 4 m`, `20 m2`, perimetro `18 m`) sin modificar el fixture original ni duplicar copias si ya existe. Si se crea o no hay una tarea reutilizable, encola el analisis DXF asincrono (`pending`/`running`). Registra auditoria `project.demo_requested`.
+
+Respuesta 201: `{project, file, task, reused}`. Responde `404 not_found` si no se encuentra el fixture FX-01.
+
 ### GET `/api/v1/projects`
 
 Listado paginado ordenado por creacion descendente.

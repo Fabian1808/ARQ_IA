@@ -57,6 +57,7 @@ Asistente tecnico y educativo de Arquitectura que conecta herramientas de inteli
 - [`SECURITY.md`](SECURITY.md) - Politica de seguridad y reporte privado de vulnerabilidades.
 - [`docs/decisions/`](docs/decisions/) - Registro de decisiones de arquitectura (ADR-0001 a ADR-0019).
 - [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) - Estrategia de pruebas y fixtures DXF de referencia.
+- [`docs/user/GUIA_WINDOWS.md`](docs/user/GUIA_WINDOWS.md) - Guia paso a paso para usuarios en Windows (doble clic, primer DXF y respaldo).
 - [`docs/audit/2026-12-15-product-and-engineering-audit.md`](docs/audit/2026-12-15-product-and-engineering-audit.md) - Auditoria, riesgos, estado de cierres y hoja de ruta.
 - [`docs/audit/2026-12-16-robustness-pass.md`](docs/audit/2026-12-16-robustness-pass.md) - Bitacora de cierres, verificacion y pendientes reales (2026-12-16 a 2026-12-19).
 - [`.opencode/skills/`](.opencode/skills/) - Skills del proyecto para asistentes de IA.
@@ -85,7 +86,17 @@ Las carpetas `agents/`, `integrations/` y algunas subcarpetas de `tests/` solo c
 
 Requisitos: Python >= 3.12, Node.js LTS y Git. PostgreSQL y Docker son opcionales (ver `docs/development/ENVIRONMENT.md`). El flujo automatico con PowerShell esta validado en Windows; para macOS/Linux use los comandos equivalentes de `docs/development/CROSS_PLATFORM.md`.
 
-### Automatico (recomendado)
+### Uso rapido en Windows (doble clic, recomendado para usuarios finales)
+
+Si solo quieres usar ARQ-AI sin abrir terminales ni escribir comandos:
+
+1. Instala **Python 3.12+** (marcando *"Add python.exe to PATH"*) y **Node.js LTS**.
+2. Haz doble clic en **`Iniciar ARQ-AI.bat`**. La primera vez prepara el entorno y compila la interfaz; luego abre `http://127.0.0.1:8000/app/` automaticamente.
+3. Para guardar una copia de seguridad de tus proyectos antes de una entrega, haz doble clic en **`Respaldar ARQ-AI.bat`**.
+
+Guia completa paso a paso: [`docs/user/GUIA_WINDOWS.md`](docs/user/GUIA_WINDOWS.md).
+
+### Automatico para desarrollo (PowerShell)
 
 ```powershell
 .\scripts\setup.ps1     # .venv, dependencias, .env con SQLite, migraciones y npm
@@ -180,7 +191,7 @@ OpenCode las descubre automaticamente; tambien sirven como guia si trabajas con 
 - Salud: `GET http://127.0.0.1:8000/api/v1/health`
 - Estado de IA: `GET http://127.0.0.1:8000/api/v1/ai/status`
 - Documentacion interactiva: `http://127.0.0.1:8000/docs`
-- Verificacion completa: `.\scripts\check.ps1` (145 pruebas backend + 30 frontend, Ruff, mypy, typecheck y build)
+- Verificacion completa: `.\scripts\check.ps1` (148 pruebas backend + 32 frontend, Ruff, mypy, typecheck y build)
 - Verificacion E2E opcional: `.\scripts\check.ps1 -WithE2E` (compila y ejecuta Playwright contra un servidor aislado)
 - Backend manual: `pytest`, `ruff check .`, `mypy .`
 - Frontend manual: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run build` (incluye presupuesto de bundle), `npm run test:e2e`
@@ -210,7 +221,7 @@ El ZIP incluye `manifest.json` con SHA-256 por archivo y bases SQLite consistent
 El flujo MVP local está completo y verificado; los pasos que quedan son decisiones del propietario, mejoras opcionales de producto y las fases futuras del plan maestro, no bloqueos para usar o demostrar el prototipo:
 
 1. **Decisión del propietario:** definir `LICENSE` (académico/privado) y validar el job `postgres` de CI en GitHub Actions (en local no hay PostgreSQL ni Docker).
-2. **Producto y facilidad de uso:** botón «crear proyecto de ejemplo» en la interfaz, instalador/ejecutable para usuarios no técnicos, zoom/pan/selección en el visor 2D, respaldos automáticos programados y guía de usuario final en `docs/user/`.
+2. **Producto y facilidad de uso:** instalador/ejecutable para usuarios no técnicos (sin Python/Node), zoom/pan/selección en el visor 2D y respaldos automáticos programados. *(El botón «crear proyecto de ejemplo», los lanzadores `.bat` de doble clic y la guía en `docs/user/GUIA_WINDOWS.md` ya están implementados.)*
 3. **Calidad y operación:** regresión con planos reales anonimizados, medición de cobertura (`pytest-cov`/`vitest --coverage`), cola de análisis persistente si se requiere multiproceso y manejo de `API_TOKEN` en la interfaz si se habilita acceso remoto.
 4. **Fases futuras:** integraciones AutoLISP/AutoCAD (fase 3), Revit (fase 4), SketchUp (fase 5), MEP (fase 6) y RAG/normativa con fuentes trazables (fase 7).
 

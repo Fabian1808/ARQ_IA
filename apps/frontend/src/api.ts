@@ -7,6 +7,7 @@ import type {
   ChatPayload,
   ChatReply,
   CreateProjectPayload,
+  DemoProjectResponse,
   FileVersionList,
   GeometryPreview,
   Paginated,
@@ -189,6 +190,12 @@ export const api = {
     return request("/projects", {
       method: "POST",
       body: JSON.stringify(payload),
+    });
+  },
+
+  createDemoProject(): Promise<DemoProjectResponse> {
+    return request("/projects/demo", {
+      method: "POST",
     });
   },
 

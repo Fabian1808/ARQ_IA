@@ -23,6 +23,7 @@ SCHEMA_TO_INTERFACE: dict[str, type[BaseModel]] = {
     "ProjectRead": project.ProjectRead,
     "ProjectCreate": project.ProjectCreate,
     "ProjectUpdate": project.ProjectUpdate,
+    "DemoProjectResponse": project.DemoProjectResponse,
     "AuditEventRead": audit.AuditEventRead,
     "FileRead": file.FileRead,
     "FileVersionRead": file.FileVersionRead,
@@ -117,3 +118,6 @@ def test_openapi_exposes_async_analysis_and_cancel() -> None:
 
     geometry = paths["/api/v1/tasks/{task_id}/geometry"]["get"]
     assert "200" in geometry["responses"]
+
+    demo = paths["/api/v1/projects/demo"]["post"]
+    assert "201" in demo["responses"]

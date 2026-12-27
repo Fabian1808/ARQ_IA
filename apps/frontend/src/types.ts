@@ -316,6 +316,13 @@ export interface CreateProjectPayload {
   disciplines: string[];
 }
 
+export interface DemoProjectResponse {
+  project: Project;
+  file: StoredFile;
+  task: Analysis;
+  reused: boolean;
+}
+
 export interface UpdateProjectPayload {
   name?: string;
   description?: string;

@@ -1478,6 +1478,18 @@ a {
   box-shadow: var(--shadow);
 }
 
+.empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.empty--compact .button {
+  margin-top: 0.75rem;
+}
+
 .steps {
   display: inline-flex;
   flex-direction: column;

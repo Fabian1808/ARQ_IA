@@ -36,7 +36,7 @@ function Find-PythonLauncher {
     if (Get-Command python -ErrorAction SilentlyContinue) {
         return @{ Command = "python"; Arguments = @() }
     }
-    throw "No se encontro Python. Instala Python 3.12 o superior."
+    throw "No se encontro Python 3.12 o superior. Descargalo desde https://www.python.org/downloads/ y marca la casilla 'Add python.exe to PATH' durante la instalacion."
 }
 
 $venvPython = Join-Path $root ".venv\Scripts\python.exe"
@@ -96,7 +96,7 @@ if (-not $SkipFrontend) {
     if (-not (Test-Path (Join-Path $frontend "node_modules"))) {
         Write-Step "Instalando dependencias del frontend"
         if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
-            throw "No se encontro npm. Instala Node.js LTS."
+            throw "No se encontro npm. Descarga e instala Node.js LTS desde https://nodejs.org/ y vuelve a intentar."
         }
         Push-Location $frontend
         try {

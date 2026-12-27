@@ -80,7 +80,7 @@ Este indice responde una pregunta: **que leo segun lo que quiero hacer**. Si bus
 | [`CHANGELOG.md`](../CHANGELOG.md) | Historial de cambios por dia/fase |
 | [`docs/audit/2026-12-15-product-and-engineering-audit.md`](audit/2026-12-15-product-and-engineering-audit.md) | Auditoria, riesgos, deuda tecnica y hoja de ruta priorizada |
 | [`docs/audit/2026-12-16-robustness-pass.md`](audit/2026-12-16-robustness-pass.md) | Bitacora de cierres, verificacion y pendientes reales (2026-12-16 a 2026-12-19) |
-| [`docs/user/`](user/) | Reservado para guia de usuario final (pendiente) |
+| [`docs/user/GUIA_WINDOWS.md`](user/GUIA_WINDOWS.md) | Guia de usuario final en Windows: doble clic, primer DXF, reportes y respaldo |
 
 ## 3. Estructura del repositorio
 

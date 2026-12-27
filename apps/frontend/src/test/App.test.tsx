@@ -1089,4 +1089,92 @@ describe("App", () => {
     expect(text).toContain("disponible=true");
     expect(await screen.findByRole("button", { name: "Diagnostico copiado" })).toBeInTheDocument();
   });
+
+  it("crea y abre el proyecto de ejemplo FX-01 desde la pantalla inicial", async () => {
+    const user = userEvent.setup();
+    const demoProject = makeProject({
+      id: "demo-1",
+      name: "Proyecto de ejemplo (FX-01)",
+      description: "Proyecto de demostracion con un rectangulo cerrado de 5 x 4 m.",
+      disciplines: ["ARQUITECTURA"],
+    });
+    const demoFile = makeFile({
+      id: "demo-f1",
+      project_id: "demo-1",
+      filename: "fx01_rect_closed_m.dxf",
+    });
+    const demoAnalysis = makeAnalysis({
+      task_id: "demo-t1",
+      project_id: "demo-1",
+      file_id: "demo-f1",
+      status: "completed",
+      warnings: [],
+      summary: {
+        detected: 1,
+        valid: 1,
+        open: 0,
+        invalid: 0,
+        warnings: 0,
+        entities_total: 1,
+        layers: 2,
+        texts: 0,
+        blocks_definitions: 0,
+        block_inserts: 0,
+      },
+    });
+    const { calls } = installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({ body: emptyList }),
+      "POST /projects/demo": () => ({
+        status: 201,
+        body: { project: demoProject, file: demoFile, task: demoAnalysis, reused: false },
+      }),
+      "GET /tasks/demo-t1": () => ({ body: demoAnalysis }),
+      "GET /tasks/demo-t1/geometry": () => ({
+        body: makeGeometryPreview({ task_id: "demo-t1", file_id: "demo-f1" }),
+      }),
+      ...projectHandlers("demo-1", {
+        files: [demoFile],
+        tasks: [makeTask({ task_id: "demo-t1", project_id: "demo-1", file_id: "demo-f1" })],
+      }),
+    });
+
+    render(<App />);
+    await screen.findByText("Comience con un proyecto");
+    await user.click(screen.getByRole("button", { name: "Crear proyecto de ejemplo (FX-01)" }));
+
+    expect((await screen.findAllByText("Proyecto de ejemplo (FX-01)")).length).toBeGreaterThan(0);
+    expect(await screen.findByText("Proyecto de ejemplo listo")).toBeInTheDocument();
+    expect(await screen.findByText("Resultado del analisis")).toBeInTheDocument();
+    expect(screen.getAllByText("20 m²").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("18 m").length).toBeGreaterThan(0);
+    expect(calls.some((call) => call.method === "POST" && call.path === "/projects/demo")).toBe(
+      true,
+    );
+  });
+
+  it("muestra un aviso si falla la creacion del proyecto de ejemplo", async () => {
+    const user = userEvent.setup();
+    installFetchMock({
+      "GET /ai/status": () => ({ body: makeAIStatus() }),
+      "GET /projects": () => ({ body: emptyList }),
+      "POST /projects/demo": () => ({
+        status: 404,
+        body: {
+          error: {
+            code: "not_found",
+            message: "No se encontro el plano DXF de ejemplo (FX-01)",
+          },
+        },
+      }),
+    });
+
+    render(<App />);
+    await screen.findByText("Comience con un proyecto");
+    await user.click(screen.getByRole("button", { name: "Crear proyecto de ejemplo (FX-01)" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "No se encontro el plano DXF de ejemplo (FX-01)",
+    );
+  });
 });

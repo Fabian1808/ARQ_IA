@@ -14,6 +14,8 @@
 *.css text eol=lf
 *.html text eol=lf
 *.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
 
 # Los fixtures DXF y los binarios no se convierten: sus hashes estan congelados.
 *.dxf -text

@@ -115,6 +115,7 @@ export function App() {
 
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
@@ -125,6 +126,11 @@ export function App() {
   const [diagnosticCopied, setDiagnosticCopied] = useState(false);
   const [tab, setTab] = useState<TabId>("workspace");
   const analysisRunRef = useRef(0);
+  const pendingDemoTaskRef = useRef<{
+    projectId: string;
+    taskId: string;
+    reused: boolean;
+  } | null>(null);
   const taskFiltersRef = useRef<TaskFilterValues>({ ...DEFAULT_TASK_FILTERS });
   const reportFiltersRef = useRef<ReportFilterValues>({ ...DEFAULT_REPORT_FILTERS });
   const auditFiltersRef = useRef<AuditFilterValues>({ ...DEFAULT_AUDIT_FILTERS });
@@ -491,6 +497,86 @@ export function App() {
     [selectedProjectId, showError],
   );
 
+  const waitForAnalysis = useCallback(async (initial: Analysis, runId: number) => {
+    let current = initial;
+    const deadline = Date.now() + ANALYSIS_POLL_TIMEOUT_MS;
+    while (isActiveAnalysis(current.status)) {
+      if (runId !== analysisRunRef.current) {
+        return null;
+      }
+      if (Date.now() > deadline) {
+        throw new Error("El analisis tardo mas de lo esperado. Revise el estado en el historial.");
+      }
+      await delay(ANALYSIS_POLL_MS);
+      if (runId !== analysisRunRef.current) {
+        return null;
+      }
+      current = await api.getTask(current.task_id);
+      if (runId !== analysisRunRef.current) {
+        return null;
+      }
+      setAnalysis(current);
+    }
+    return current;
+  }, []);
+
+  const loadDemoTask = useCallback(
+    async (projectId: string, taskId: string, reused: boolean) => {
+      const runId = ++analysisRunRef.current;
+      setAnalysisLoading(true);
+      setActiveTaskId(taskId);
+      setTab("workspace");
+      try {
+        const initial = await api.getTask(taskId);
+        if (runId !== analysisRunRef.current) {
+          return;
+        }
+        setAnalysis(initial);
+        setSelectedFileId(initial.file_id);
+        const result = await waitForAnalysis(initial, runId);
+        if (!result) {
+          return;
+        }
+        setAnalysis(result);
+        setActiveTaskId(result.task_id);
+        await refreshActivity(projectId);
+        if (result.status === "failed") {
+          setNotice({
+            kind: "error",
+            title: "El analisis de ejemplo fallo",
+            message:
+              typeof result.error?.message === "string"
+                ? result.error.message
+                : "Revise las advertencias del analisis.",
+          });
+        } else {
+          setNotice({
+            kind: "success",
+            title: reused ? "Proyecto de ejemplo abierto" : "Proyecto de ejemplo listo",
+            message: `FX-01 (5 x 4 m): ${result.summary.valid} ${plural(
+              result.summary.valid,
+              "area valida",
+              "areas validas",
+            )} de ${result.summary.detected} ${plural(
+              result.summary.detected,
+              "polilinea",
+              "polilineas",
+            )}.`,
+          });
+        }
+      } catch (error) {
+        if (runId === analysisRunRef.current) {
+          showError(error, "No se pudo cargar el analisis de ejemplo");
+        }
+      } finally {
+        if (runId === analysisRunRef.current) {
+          setAnalysisLoading(false);
+        }
+      }
+    },
+    [refreshActivity, showError, waitForAnalysis],
+  );
+
   // Al cambiar de proyecto se reinicia deliberadamente el estado de la vista
   // y se recarga la actividad desde la API.
   /* eslint-disable react-hooks/set-state-in-effect -- reinicio de estado al cambiar de proyecto */
@@ -536,7 +622,12 @@ export function App() {
     setSelectedFileId(null);
     setTab("workspace");
     void refreshActivity(selectedProjectId);
-  }, [selectedProjectId, refreshActivity]);
+    const pendingDemo = pendingDemoTaskRef.current;
+    if (pendingDemo && pendingDemo.projectId === selectedProjectId) {
+      pendingDemoTaskRef.current = null;
+      void loadDemoTask(pendingDemo.projectId, pendingDemo.taskId, pendingDemo.reused);
+    }
+  }, [selectedProjectId, refreshActivity, loadDemoTask]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   /* eslint-disable react-hooks/set-state-in-effect -- carga de auditoria al abrir la pestana */
@@ -605,6 +696,49 @@ export function App() {
       title: "Proyecto creado",
       message: `"${project.name}" esta listo para recibir archivos DXF.`,
     });
+  };
+
+  const createDemoProject = async () => {
+    if (demoLoading) {
+      return;
+    }
+    setDemoLoading(true);
+    setNotice(null);
+    try {
+      const demo = await api.createDemoProject();
+      const exists = projects.some((item) => item.id === demo.project.id);
+      if (!matchesProjectFilters(demo.project, projectQuery, projectStatus)) {
+        if (projectSearchTimer.current !== null) {
+          window.clearTimeout(projectSearchTimer.current);
+          projectSearchTimer.current = null;
+        }
+        setProjectQuery("");
+        setProjectStatus("");
+        await loadProjects("", "");
+      } else {
+        setProjects((current) => [
+          demo.project,
+          ...current.filter((item) => item.id !== demo.project.id),
+        ]);
+        if (!exists && !demo.reused) {
+          setProjectsTotal((total) => total + 1);
+        }
+      }
+      if (selectedProjectId === demo.project.id) {
+        await loadDemoTask(demo.project.id, demo.task.task_id, demo.reused);
+      } else {
+        pendingDemoTaskRef.current = {
+          projectId: demo.project.id,
+          taskId: demo.task.task_id,
+          reused: demo.reused,
+        };
+        setSelectedProjectId(demo.project.id);
+      }
+    } catch (error) {
+      showError(error, "No se pudo crear el proyecto de ejemplo");
+    } finally {
+      setDemoLoading(false);
+    }
   };
 
   const updateProject = async (
@@ -738,29 +872,6 @@ export function App() {
       return false;
     }
   };
-
-  const waitForAnalysis = useCallback(async (initial: Analysis, runId: number) => {
-    let current = initial;
-    const deadline = Date.now() + ANALYSIS_POLL_TIMEOUT_MS;
-    while (isActiveAnalysis(current.status)) {
-      if (runId !== analysisRunRef.current) {
-        return null;
-      }
-      if (Date.now() > deadline) {
-        throw new Error("El analisis tardo mas de lo esperado. Revise el estado en el historial.");
-      }
-      await delay(ANALYSIS_POLL_MS);
-      if (runId !== analysisRunRef.current) {
-        return null;
-      }
-      current = await api.getTask(current.task_id);
-      if (runId !== analysisRunRef.current) {
-        return null;
-      }
-      setAnalysis(current);
-    }
-    return current;
-  }, []);
 
   const runAnalysis = useCallback(
     async (projectId: string, fileId: string) => {
@@ -1023,6 +1134,8 @@ export function App() {
           onClearFilters={clearProjectFilters}
           onSelect={selectProject}
           onCreate={createProject}
+          onCreateDemo={createDemoProject}
+          demoLoading={demoLoading}
         />
 
         <main className="main">
@@ -1182,6 +1295,16 @@ export function App() {
                 <li>Revisar areas, advertencias e inventario.</li>
                 <li>Descargar CSV/Excel y preguntar al asistente.</li>
               </ol>
+              <div className="empty__actions">
+                <button
+                  type="button"
+                  className="button button--primary"
+                  onClick={() => void createDemoProject()}
+                  disabled={demoLoading}
+                >
+                  {demoLoading ? "Preparando ejemplo…" : "Crear proyecto de ejemplo (FX-01)"}
+                </button>
+              </div>
             </div>
           )}
         </main>
